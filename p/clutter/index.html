@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+    <head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content="给形状模型增加「邻域洁净度」约束：用 HomMat2D 把手工圈定的 ClutterRegion 绑定到模型坐标系，用 contrast_hyst 自适应估计 ClutterContrast，搜索时以 [minScore, maxClutter] 过滤掉邻域不干净的候选。">
+<title>Shape-Based Matching 中的 Clutter 原理与使用说明</title>
+
+<link rel='canonical' href='https://dumbnessrf.github.io/p/clutter/'>
+
+<link rel="stylesheet" href="/scss/style.min.6a692fd055deae459f2a9767f57f3855ba80cafd5041317f24f7360f6ca47cdf.css"><meta property='og:title' content="Shape-Based Matching 中的 Clutter 原理与使用说明">
+<meta property='og:description' content="给形状模型增加「邻域洁净度」约束：用 HomMat2D 把手工圈定的 ClutterRegion 绑定到模型坐标系，用 contrast_hyst 自适应估计 ClutterContrast，搜索时以 [minScore, maxClutter] 过滤掉邻域不干净的候选。">
+<meta property='og:url' content='https://dumbnessrf.github.io/p/clutter/'>
+<meta property='og:site_name' content='飞人博尔特的摄影师'>
+<meta property='og:type' content='article'><meta property='article:section' content='Post' /><meta property='article:tag' content='halcon' /><meta property='article:tag' content='形状匹配' /><meta property='article:tag' content='clutter' /><meta property='article:tag' content='机器视觉' /><meta property='article:published_time' content='2026-12-04T14:31:05&#43;08:00'/><meta property='article:modified_time' content='2026-12-04T14:31:05&#43;08:00'/><meta property='og:image' content='https://dumbnessrf.github.io/p/clutter/with-clutter.jpg' />
+<meta name="twitter:title" content="Shape-Based Matching 中的 Clutter 原理与使用说明">
+<meta name="twitter:description" content="给形状模型增加「邻域洁净度」约束：用 HomMat2D 把手工圈定的 ClutterRegion 绑定到模型坐标系，用 contrast_hyst 自适应估计 ClutterContrast，搜索时以 [minScore, maxClutter] 过滤掉邻域不干净的候选。"><meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content='https://dumbnessrf.github.io/p/clutter/with-clutter.jpg' />
+    </head>
+    <body class="
+    article-page
+    ">
+    <script>
+        (function() {
+            const colorSchemeKey = 'StackColorScheme';
+            if(!localStorage.getItem(colorSchemeKey)){
+                localStorage.setItem(colorSchemeKey, "auto");
+            }
+        })();
+    </script><script>
+    (function() {
+        const colorSchemeKey = 'StackColorScheme';
+        const colorSchemeItem = localStorage.getItem(colorSchemeKey);
+        const supportDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches === true;
+
+        if (colorSchemeItem == 'dark' || colorSchemeItem === 'auto' && supportDarkMode) {
+            
+
+            document.documentElement.dataset.scheme = 'dark';
+        } else {
+            document.documentElement.dataset.scheme = 'light';
+        }
+    })();
+</script>
+<div class="container main-container flex on-phone--column extended"><aside class="sidebar left-sidebar sticky ">
+    <button class="hamburger hamburger--spin" type="button" id="toggle-menu" aria-label="Toggle Menu">
+        <span class="hamburger-box">
+            <span class="hamburger-inner"></span>
+        </span>
+    </button>
+
+    <header>
+        
+            
+            <figure class="site-avatar">
+                <a href="/">
+                
+                    
+                    
+                    
+                        
+                        <img src="/img/avatar_hu_399193295154f0a3.png" width="300"
+                            height="302" class="site-logo" loading="lazy" alt="Avatar">
+                    
+                
+                </a>
+                
+                    <span class="emoji">🤩</span>
+                
+            </figure>
+            
+        
+        
+        <div class="site-meta">
+            <h1 class="site-name"><a href="/">飞人博尔特的摄影师</a></h1>
+            <h2 class="site-description">何当共剪西窗烛，却话巴山夜雨时</h2>
+        </div>
+    </header><ol class="menu-social">
+            
+                <li>
+                    <a 
+                        href='https://space.bilibili.com/335769294?spm_id_from=333.1007.0.0'
+                        target="_blank"
+                        title="BiliBili"
+                        rel="me"
+                    >
+                        
+                        
+                            <svg  xmlns="http://www.w3.org/2000/svg"  width="24"  height="24"  viewBox="0 0 24 24"  fill="none"  stroke="currentColor"  stroke-width="2"  stroke-linecap="round"  stroke-linejoin="round"  class="icon icon-tabler icons-tabler-outline icon-tabler-brand-bilibili"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 10a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-6z" /><path d="M8 3l2 3" /><path d="M16 3l-2 3" /><path d="M9 13v-2" /><path d="M15 11v2" /></svg>
+                        
+                    </a>
+                </li>
+            
+                <li>
+                    <a 
+                        href='https://github.com/dumbnessrf'
+                        target="_blank"
+                        title="GitHub"
+                        rel="me"
+                    >
+                        
+                        
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-github" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5" />
+</svg>
+
+
+
+                        
+                    </a>
+                </li>
+            
+        </ol><ol class="menu" id="main-menu">
+        
+        
+        
+        <li >
+            <a href='/' >
+                
+                
+                
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-home" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <polyline points="5 12 3 12 12 3 21 12 19 12" />
+  <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" />
+  <path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" />
+</svg>
+
+
+
+                
+                <span>主页</span>
+            </a>
+        </li>
+        
+        
+        <li >
+            <a href='/%E5%BD%92%E6%A1%A3/' >
+                
+                
+                
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-archive" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <rect x="3" y="4" width="18" height="4" rx="2" />
+  <path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10" />
+  <line x1="10" y1="12" x2="14" y2="12" />
+</svg>
+
+
+
+                
+                <span>归档</span>
+            </a>
+        </li>
+        
+        
+        <li >
+            <a href='/search/' >
+                
+                
+                
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-search" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <circle cx="10" cy="10" r="7" />
+  <line x1="21" y1="21" x2="15" y2="15" />
+</svg>
+
+
+
+                
+                <span>Search</span>
+            </a>
+        </li>
+        
+        
+        <li >
+            <a href='/about/' >
+                
+                
+                
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-link" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <path d="M10 14a3.5 3.5 0 0 0 5 0l4 -4a3.5 3.5 0 0 0 -5 -5l-.5 .5" />
+  <path d="M14 10a3.5 3.5 0 0 0 -5 0l-4 4a3.5 3.5 0 0 0 5 5l.5 -.5" />
+</svg>
+
+
+
+                
+                <span>关于我</span>
+            </a>
+        </li>
+        
+        <li class="menu-bottom-section">
+            <ol class="menu">
+
+                
+                    <li id="dark-mode-toggle">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-toggle-left" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <circle cx="8" cy="12" r="2" />
+  <rect x="2" y="6" width="20" height="12" rx="6" />
+</svg>
+
+
+
+                        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-toggle-right" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <circle cx="16" cy="12" r="2" />
+  <rect x="2" y="6" width="20" height="12" rx="6" />
+</svg>
+
+
+
+                        <span>Dark Mode</span>
+                    </li>
+                
+            </ol>
+        </li>
+    </ol>
+</aside>
+
+    <aside class="sidebar right-sidebar sticky">
+        
+            
+                
+    <section class="widget archives">
+        <div class="widget-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <line x1="5" y1="9" x2="19" y2="9" />
+  <line x1="5" y1="15" x2="19" y2="15" />
+  <line x1="11" y1="4" x2="7" y2="20" />
+  <line x1="17" y1="4" x2="13" y2="20" />
+</svg>
+
+
+
+        </div>
+        <h2 class="widget-title section-title">Table of contents</h2>
+        
+        <div class="widget--toc">
+            <nav id="TableOfContents">
+  <ol>
+    <li><a href="#背景为什么需要-clutter">背景：为什么需要 Clutter</a></li>
+    <li><a href="#原理">原理</a>
+      <ol>
+        <li><a href="#clutter-分数如何计算">Clutter 分数如何计算</a></li>
+        <li><a href="#minscore-变成两个值">MinScore 变成两个值</a></li>
+        <li><a href="#score-输出结构变化">Score 输出结构变化</a></li>
+        <li><a href="#nummatches-的行为">NumMatches 的行为</a></li>
+        <li><a href="#边界模式-clutter_border_mode">边界模式 <code>clutter_border_mode</code></a></li>
+        <li><a href="#开关控制">开关控制</a></li>
+      </ol>
+    </li>
+    <li><a href="#cluttercontrast-的确定方法重点">ClutterContrast 的确定方法（重点）</a>
+      <ol>
+        <li><a href="#为什么这样取更好">为什么这样取更好</a></li>
+      </ol>
+    </li>
+    <li><a href="#使用步骤配图示">使用步骤（配图示）</a></li>
+    <li><a href="#完整示例代码">完整示例代码</a>
+      <ol>
+        <li><a href="#代码中的几个注意点">代码中的几个注意点</a></li>
+      </ol>
+    </li>
+    <li><a href="#参数速查">参数速查</a>
+      <ol>
+        <li><a href="#set_shape_model_clutter"><code>set_shape_model_clutter</code></a></li>
+        <li><a href="#find-算子-minscore启用-clutter-后">find 算子 <code>MinScore</code>（启用 clutter 后）</a></li>
+      </ol>
+    </li>
+    <li><a href="#调参建议与注意事项">调参建议与注意事项</a></li>
+    <li><a href="#一句话总结">一句话总结</a></li>
+  </ol>
+</nav>
+        </div>
+    </section>
+
+            
+        
+    </aside>
+
+
+            <main class="main full-width">
+    <article class="has-image main-article">
+    <header class="article-header">
+        <div class="article-image">
+            <a href="/p/clutter/">
+                <img src="/p/clutter/with-clutter_hu_f5b00f3f3ca4bc7e.jpg"
+                        srcset="/p/clutter/with-clutter_hu_f5b00f3f3ca4bc7e.jpg 800w, /p/clutter/with-clutter_hu_4c68ee28cfceca03.jpg 1600w"
+                        width="800" 
+                        height="361" 
+                        loading="lazy"
+                        alt="Featured image of post Shape-Based Matching 中的 Clutter 原理与使用说明" />
+                
+            </a>
+        </div>
+    
+
+    <div class="article-details">
+    
+    <header class="article-category">
+        
+            <a href="/categories/halcon/" >
+                Halcon
+            </a>
+        
+    </header>
+    
+
+    <div class="article-title-wrapper">
+        <h2 class="article-title">
+            <a href="/p/clutter/">Shape-Based Matching 中的 Clutter 原理与使用说明</a>
+        </h2>
+    
+        
+        <h3 class="article-subtitle">
+            给形状模型增加「邻域洁净度」约束：用 HomMat2D 把手工圈定的 ClutterRegion 绑定到模型坐标系，用 contrast_hyst 自适应估计 ClutterContrast，搜索时以 [minScore, maxClutter] 过滤掉邻域不干净的候选。
+        </h3>
+        
+    </div>
+
+    
+    
+    
+    
+    <footer class="article-time">
+        
+            <div>
+                <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-calendar-time" width="56" height="56" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <path d="M11.795 21h-6.795a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v4" />
+  <circle cx="18" cy="18" r="4" />
+  <path d="M15 3v4" />
+  <path d="M7 3v4" />
+  <path d="M3 11h16" />
+  <path d="M18 16.496v1.504l1 1" />
+</svg>
+                <time class="article-time--published">Dec 04, 2026</time>
+            </div>
+        
+
+        
+            <div>
+                <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-clock" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <circle cx="12" cy="12" r="9" />
+  <polyline points="12 7 12 12 15 15" />
+</svg>
+
+
+
+                <time class="article-time--reading">
+                    8 minute read
+                </time>
+            </div>
+        
+        
+        <div id="viewCount">
+            <?xml version="1.0" standalone="no"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg t="1748504941001" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="2652" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256"><path d="M512 256c-163.8 0-291.4 97.6-448 256 134.8 135.4 248 256 448 256 199.8 0 346.8-152.8 448-253.2C856.4 397.2 709.6 256 512 256zM512 694.6c-98.8 0-179.2-82-179.2-182.6 0-100.8 80.4-182.6 179.2-182.6s179.2 82 179.2 182.6C691.2 612.8 610.8 694.6 512 694.6z" p-id="2653"></path><path d="M512 448c0-15.8 5.8-30.2 15.2-41.4-5-0.8-10-1.2-15.2-1.2-57.6 0-104.6 47.8-104.6 106.6 0 58.8 47 106.6 104.6 106.6s104.6-47.8 104.6-106.6c0-4.6-0.4-9.2-0.8-13.8-11 8.6-24.6 13.8-39.6 13.8C540.6 512 512 483.4 512 448z" p-id="2654"></path></svg>
+            <time class="article-time--reading">
+                
+                <span id="vercount_value_page_pv">loading... </span>次
+            </time>
+        </div>
+    </footer>
+    
+
+    
+</div>
+
+</header>
+
+    <section class="article-content">
+    
+    
+    <blockquote>
+<p><strong>算子</strong>：<code>set_shape_model_clutter</code> / <code>get_shape_model_clutter</code><br>
+<strong>配套 find 算子</strong>：<code>find_shape_model</code> / <code>find_scaled_shape_model</code> / <code>find_aniso_shape_model</code>（及 <code>_models</code> 复数版）<br>
+<strong>适用版本</strong>：HALCON 24.11 及以上</p>
+</blockquote>
+<h2 id="背景为什么需要-clutter">背景：为什么需要 Clutter
+</h2><p>传统基于形状的匹配只评价“模型轮廓本身在图像中被找到的程度（Score）”，完全不关心模型<strong>周边区域</strong>长什么样。</p>
+<p>当目标呈<strong>重复 / 阵列排布</strong>（例如 BGA 焊球阵列），一个焊球模板会在整块阵列中匹配出大量位置相同、得分都很高的结果。此时仅靠 <code>MinScore</code> 和 <code>NumMatches</code> 无法只保留“想要的那些实例”——它们的轮廓得分几乎一样高。</p>
+<p><code>set_shape_model_clutter</code> 给模型增加一条**“邻域洁净度”约束**：在模型附近指定一块区域（<code>ClutterRegion</code>），该区域内<strong>不允许（或只允许很少）出现强边缘</strong>。搜索时如果候选位姿的邻域里出现了超出阈值的边缘（比如相邻焊球），就会得到较高的 clutter 分数而被淘汰。</p>
+<p>核心思想：<strong>匹配判定从“像不像”扩展为“像 + 邻域干不干净”</strong>。</p>
+<h2 id="原理">原理
+</h2><h3 id="clutter-分数如何计算">Clutter 分数如何计算
+</h3><ul>
+<li><code>ClutterRegion</code> 是在<strong>某张图里、某个已知正确匹配位置</strong>上手工圈出的区域，并配合该匹配的变换矩阵 <code>HomMat2D</code>（模型坐标 → 图像坐标）一起传入。</li>
+<li>算子内部用 <code>HomMat2D</code> 把 <code>ClutterRegion</code> <strong>反变换回模型坐标系</strong>并存储。之后任意候选位姿搜索时，这块区域会跟随模型一起变换。</li>
+<li>搜索时，落在变换后 clutter 区域内的边缘，若其<strong>对比度 &gt; <code>ClutterContrast</code></strong>，就算作 clutter。</li>
+<li><strong>clutter 分数 = 区域被 clutter 边缘填满的比例（0 ~ 1）</strong>。例如区域填了一半，clutter 分数就是 <code>0.5</code>。</li>
+<li>clutter 边缘的<strong>极性被忽略</strong>（亮压暗与暗压亮等价），与模型 <code>Metric</code> 无关。</li>
+<li>它<strong>不改变模型匹配分数</strong>，只是在匹配分数之外额外增加一维“邻域洁净度”。</li>
+</ul>
+<h3 id="minscore-变成两个值">MinScore 变成两个值
+</h3><p>调用 <code>set_shape_model_clutter</code> 后，模型的 <code>'use_clutter'</code> <strong>自动变为启用</strong>。此时 find 算子的输入 <code>MinScore</code> 必须传两个值：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-fallback" data-lang="fallback"><span class="line"><span class="cl">MinScore := [minScore, maxClutter]
+</span></span></code></pre></td></tr></table>
+</div>
+</div><div class="table-wrapper"><table>
+  <thead>
+      <tr>
+          <th>位置</th>
+          <th>含义</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>第 1 个值</td>
+          <td>原匹配分数下限（模型可见度）</td>
+      </tr>
+      <tr>
+          <td>第 2 个值</td>
+          <td>clutter 分数<strong>上限</strong>（越小越严格，0 表示几乎不允许杂边）</td>
+      </tr>
+  </tbody>
+</table></div>
+<p>候选必须同时满足 <code>匹配分数 &gt;= minScore</code> 且 <code>clutter &lt;= maxClutter</code> 才会被返回。</p>
+<h3 id="score-输出结构变化">Score 输出结构变化
+</h3><p>启用 clutter 后，find 算子的输出 <code>Score</code> 长度变为 <code>2 * 匹配数</code>：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-fallback" data-lang="fallback"><span class="line"><span class="cl">Score = [匹配分数1, 匹配分数2, ..., clutter分数1, clutter分数2, ...]
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>前半段是匹配分数，后半段是对应的 clutter 分数。常用拆分方式：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-fallback" data-lang="fallback"><span class="line"><span class="cl">Clutter := Score1[|Score1| / 2:|Score1| - 1]
+</span></span><span class="line"><span class="cl">Score   := Score1[0:|Score1| / 2 - 1]
+</span></span></code></pre></td></tr></table>
+</div>
+</div><h3 id="nummatches-的行为">NumMatches 的行为
+</h3><ul>
+<li><code>MinScore</code> 优先级高于 <code>NumMatches</code>。</li>
+<li>想拿到<strong>所有</strong>满足 <code>[minScore, maxClutter]</code> 的实例，<code>NumMatches</code> 必须设为 <code>0</code>。</li>
+<li>启用 clutter 时若 <code>NumMatches &gt; 0</code>，则在候选里按 clutter 更优来挑选返回。</li>
+<li>启用 clutter 后，跟踪过程不提前剔除候选，<strong>运行时间只增不减</strong>。</li>
+</ul>
+<h3 id="边界模式-clutter_border_mode">边界模式 <code>clutter_border_mode</code>
+</h3><p>当匹配靠近图像边界、clutter 区域一部分落在图像外时：</p>
+<div class="table-wrapper"><table>
+  <thead>
+      <tr>
+          <th>取值</th>
+          <th>含义</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td><code>'clutter_border_average'</code>（默认）</td>
+          <td>图像外部分按可见部分的平均填充度估计；区域完全不可见时 clutter 分数记 0。注意这会让不在边界的匹配 clutter 分数也偏高</td>
+      </tr>
+      <tr>
+          <td><code>'clutter_border_empty'</code></td>
+          <td>图像外部分视为空（不贡献 clutter）</td>
+      </tr>
+  </tbody>
+</table></div>
+<h3 id="开关控制">开关控制
+</h3><div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-fallback" data-lang="fallback"><span class="line"><span class="cl">set_shape_model_clutter (...)                              // 设置后自动启用
+</span></span><span class="line"><span class="cl">set_shape_model_param (ModelID, &#39;use_clutter&#39;, &#39;false&#39;)    // 关闭；MinScore 恢复单值
+</span></span><span class="line"><span class="cl">set_shape_model_param (ModelID, &#39;use_clutter&#39;, &#39;true&#39;)     // 重新启用
+</span></span><span class="line"><span class="cl">get_shape_model_clutter (ModelID, ...)                     // 查询已设置的 clutter 参数
+</span></span></code></pre></td></tr></table>
+</div>
+</div><h2 id="cluttercontrast-的确定方法重点">ClutterContrast 的确定方法（重点）
+</h2><p><code>ClutterContrast</code> 决定“区域内多大的边缘才算 clutter”。<strong>推荐用数据驱动的方式自动估计</strong>，而不是拍一个固定值。推荐流程如下：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-fallback" data-lang="fallback"><span class="line"><span class="cl">* 1) 用 Sobel 梯度幅值图直观反映边缘强度
+</span></span><span class="line"><span class="cl">sobel_amp (R, EdgeAmplitude, &#39;sum_sqrt&#39;, 3)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* 2) 让 HALCON 根据模型图像估计对比度迟滞阈值 [低, 高]
+</span></span><span class="line"><span class="cl">Contrast := -1
+</span></span><span class="line"><span class="cl">determine_shape_model_params (ImageReduced, NumLevels, AngleStart, AngleExtent, ScaleMin, ScaleMax, &#39;none&#39;, Metric, Contrast, MinContrast, &#39;contrast_hyst&#39;, ParameterName, ParameterValue)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* 3) 取两点中点作为 ClutterContrast
+</span></span><span class="line"><span class="cl">ClutterContrast := (ParameterValue[0] + ParameterValue[1]) / 2
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* 4) 可视化验证：看看有多少像素超过该阈值
+</span></span><span class="line"><span class="cl">threshold (EdgeAmplitude, Region, ClutterContrast, 255)
+</span></span></code></pre></td></tr></table>
+</div>
+</div><h3 id="为什么这样取更好">为什么这样取更好
+</h3><ul>
+<li><strong><code>'contrast_hyst'</code> 返回迟滞双阈值</strong>：<code>ParameterValue[0]</code> 是低阈值、<code>ParameterValue[1]</code> 是高阈值，正是 HALCON 建模时用来提取模型边缘的对比度范围。取<strong>中点</strong>作为 <code>ClutterContrast</code>，意味着 clutter 区域内只有<strong>至少和模型边缘一样明显</strong>的结构才会被计为 clutter。</li>
+<li><strong>自适应图像噪声与光照</strong>：阈值来自当前图像本身，而不是人拍脑袋的固定值。光照、曝光、噪声变化时结果更稳。</li>
+<li><strong>与建模对比度一致</strong>：模型认为“值得关注”的边缘强度是多少，clutter 判定就以同一量级为准，避免把纹理噪声误判成 clutter，也能稳定检出真正的邻近结构（如相邻焊球）。</li>
+<li><strong>避免越界报错</strong>：<code>ClutterContrast</code> 不得小于模型的 <code>MinContrast</code>。用这套方法估计出的值天然与模型参数同量级，更安全。</li>
+</ul>
+<p><code>sobel_amp (..., 'sum_sqrt', 3)</code> + <code>threshold</code> 只是用于<strong>人工核验</strong>：在可视化窗口里看红色区域（超过阈值的像素）是否恰好覆盖了需要被排除的真实结构，而不覆盖正常背景。若覆盖过多或过少，可在此步微调系数（如对中点再乘 0.8 ~ 1.2）。</p>
+<blockquote>
+<p>备选做法：直接把建模时的 <code>Contrast</code> 用作 <code>ClutterContrast</code>（文档说明在很多场景也合理），但需保证 <code>Contrast &gt;= MinContrast</code>，且在光照波动大时不如上面的自适应方法稳。</p>
+</blockquote>
+<h2 id="使用步骤配图示">使用步骤（配图示）
+</h2><ol>
+<li>
+<p><strong>建正常模型</strong>：在模型图上圈出模型 ROI，<code>create_shape_model</code> 建模型。</p>
+</li>
+<li>
+<p><strong>取一个正确匹配算 <code>HomMat2D</code></strong>：先 <code>find_shape_model</code> 找到目标，再用 <code>get_hom_mat2d_from_matching_result</code> 得到变换矩阵。</p>
+<p><img src="/p/clutter/template-contour.jpg"
+	width="1426"
+	height="1089"
+	srcset="/p/clutter/template-contour_hu_251e3ad1f8cdc800.jpg 480w, /p/clutter/template-contour_hu_6367c46ac31e5508.jpg 1024w"
+	loading="lazy"
+	
+		alt="模板轮廓示意图"
+	
+	
+		class="gallery-image" 
+		data-flex-grow="130"
+		data-flex-basis="314px"
+	
+></p>
+</li>
+<li>
+<p><strong>圈 <code>ClutterRegion</code></strong>：在匹配图上画出“不该有边缘”的邻域（相对某个正确匹配位置）。建议不要贴模型轮廓太近以增强鲁棒性；大尺度范围搜索时区域宁可圈大一点。</p>
+<p><img src="/p/clutter/clutter-region.jpg"
+	width="1453"
+	height="1094"
+	srcset="/p/clutter/clutter-region_hu_c59b5b776da66e1c.jpg 480w, /p/clutter/clutter-region_hu_65a63cdeb43c868e.jpg 1024w"
+	loading="lazy"
+	
+		alt="Clutter 区域示意图"
+	
+	
+		class="gallery-image" 
+		data-flex-grow="132"
+		data-flex-basis="318px"
+	
+></p>
+</li>
+<li>
+<p><strong>确定 <code>ClutterContrast</code></strong>：用上文「ClutterContrast 的确定方法」里的 <code>sobel_amp + determine_shape_model_params 'contrast_hyst'</code> 方法，并可视化核验。</p>
+</li>
+<li>
+<p><strong>写入模型</strong>：<code>set_shape_model_clutter (ClutterRegion, ModelID, HomMat2D, ClutterContrast, 'clutter_border_mode', 'clutter_border_average')</code>。</p>
+</li>
+<li>
+<p><strong>用 <code>[minScore, maxClutter]</code> 搜索</strong>：调 <code>maxClutter</code> 直到只剩想要的结果。对比关闭 / 开启效果：</p>
+<p><img src="/p/clutter/without-clutter.jpg"
+	width="1600"
+	height="824"
+	srcset="/p/clutter/without-clutter_hu_561f7d9a18b8ad7.jpg 480w, /p/clutter/without-clutter_hu_fe057b0d90eac53e.jpg 1024w"
+	loading="lazy"
+	
+		alt="没开启 Clutter 效果示意图"
+	
+	
+		class="gallery-image" 
+		data-flex-grow="194"
+		data-flex-basis="466px"
+	
+></p>
+<p><img src="/p/clutter/with-clutter.jpg"
+	width="1600"
+	height="722"
+	srcset="/p/clutter/with-clutter_hu_d046a68f91e59f30.jpg 480w, /p/clutter/with-clutter_hu_46fca69b0d5319eb.jpg 1024w"
+	loading="lazy"
+	
+		alt="开启 Clutter 效果示意图"
+	
+	
+		class="gallery-image" 
+		data-flex-grow="221"
+		data-flex-basis="531px"
+	
+></p>
+</li>
+<li>
+<p><strong>读回结果</strong>：<code>Score</code> 前半是匹配分数、后半是 clutter 分数；可用 <code>use_clutter='false'</code> 随时回到传统匹配行为。</p>
+</li>
+</ol>
+<h2 id="完整示例代码">完整示例代码
+</h2><div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span><span class="lnt">21
+</span><span class="lnt">22
+</span><span class="lnt">23
+</span><span class="lnt">24
+</span><span class="lnt">25
+</span><span class="lnt">26
+</span><span class="lnt">27
+</span><span class="lnt">28
+</span><span class="lnt">29
+</span><span class="lnt">30
+</span><span class="lnt">31
+</span><span class="lnt">32
+</span><span class="lnt">33
+</span><span class="lnt">34
+</span><span class="lnt">35
+</span><span class="lnt">36
+</span><span class="lnt">37
+</span><span class="lnt">38
+</span><span class="lnt">39
+</span><span class="lnt">40
+</span><span class="lnt">41
+</span><span class="lnt">42
+</span><span class="lnt">43
+</span><span class="lnt">44
+</span><span class="lnt">45
+</span><span class="lnt">46
+</span><span class="lnt">47
+</span><span class="lnt">48
+</span><span class="lnt">49
+</span><span class="lnt">50
+</span><span class="lnt">51
+</span><span class="lnt">52
+</span><span class="lnt">53
+</span><span class="lnt">54
+</span><span class="lnt">55
+</span><span class="lnt">56
+</span><span class="lnt">57
+</span><span class="lnt">58
+</span><span class="lnt">59
+</span><span class="lnt">60
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-fallback" data-lang="fallback"><span class="line"><span class="cl">*============================================================
+</span></span><span class="line"><span class="cl">* 基于 set_shape_model_clutter 的匹配示例
+</span></span><span class="line"><span class="cl">* 流程：建模 -&gt; 求 HomMat2D -&gt; 估计 ClutterContrast -&gt; 设置 clutter -&gt; 双值 MinScore 搜索
+</span></span><span class="line"><span class="cl">*============================================================
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* ---- 1. 读取图像并建模型 ----
+</span></span><span class="line"><span class="cl">read_image (Pic20261110154955132, &#39;C:/Users/Administrator/Desktop/heibai/Pic_20261110154955132.bmp&#39;)
+</span></span><span class="line"><span class="cl">decompose3 (Pic20261110154955132, R, G, B)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* 模型 ROI（只取目标区域建模）
+</span></span><span class="line"><span class="cl">gen_rectangle1 (ROI_0, 2130.3, 1014.6, 2699.49, 1606.34)
+</span></span><span class="line"><span class="cl">reduce_domain (R, ROI_0, ImageReduced)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* Clutter 区域（不允许出现强边缘的邻域）
+</span></span><span class="line"><span class="cl">gen_rectangle1 (ROI_1, 2635.09, 1098.68, 2750.88, 1533.21)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">create_shape_model (ImageReduced, &#39;auto&#39;, -0.39, 0.79, &#39;auto&#39;, &#39;auto&#39;, &#39;use_polarity&#39;, &#39;auto&#39;, &#39;auto&#39;, ModelID)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* ---- 2. 求一个正确匹配的变换矩阵 HomMat2D ----
+</span></span><span class="line"><span class="cl">find_shape_model (ImageReduced, ModelID, -0.39, 0.79, 0.5, 1, 0.5, &#39;least_squares&#39;, 0, 0.9, Row, Column, Angle, Score)
+</span></span><span class="line"><span class="cl">get_hom_mat2d_from_matching_result (Row, Column, Angle, 1, 1, HomMat2D)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* 可视化模型轮廓（调试用）
+</span></span><span class="line"><span class="cl">get_shape_model_contours (ModelContours, ModelID, 1)
+</span></span><span class="line"><span class="cl">affine_trans_contour_xld (ModelContours, ContoursAffineTrans, HomMat2D)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* ---- 3. 用 sobel_amp + determine_shape_model_params 估计 ClutterContrast ----
+</span></span><span class="line"><span class="cl">get_shape_model_params (ModelID, NumLevels, AngleStart, AngleExtent, AngleStep, ScaleMin, ScaleMax, ScaleStep, Metric, MinContrast)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">sobel_amp (R, EdgeAmplitude, &#39;sum_sqrt&#39;, 3)                 // 边缘强度图（用于可视化核验）
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">Contrast := -1
+</span></span><span class="line"><span class="cl">* &#39;contrast_hyst&#39; 返回迟滞双阈值 [低, 高]，即建模提取边缘所用的对比度范围
+</span></span><span class="line"><span class="cl">determine_shape_model_params (ImageReduced, NumLevels, AngleStart, AngleExtent, ScaleMin, ScaleMax, &#39;none&#39;, Metric, Contrast, MinContrast, &#39;contrast_hyst&#39;, ParameterName, ParameterValue)
+</span></span><span class="line"><span class="cl">ClutterContrast := (ParameterValue[0] + ParameterValue[1]) / 2   // 取中点作为 clutter 阈值
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">threshold (EdgeAmplitude, Region, ClutterContrast, 255)     // 核验：多少像素超过该阈值
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">dev_clear_window ()
+</span></span><span class="line"><span class="cl">dev_display (EdgeAmplitude)
+</span></span><span class="line"><span class="cl">dev_disp_text (&#39;Specify the ClutterContrast.&#39;, &#39;window&#39;, &#39;top&#39;, &#39;left&#39;, &#39;black&#39;, [], [])
+</span></span><span class="line"><span class="cl">dev_set_color (&#39;red&#39;)
+</span></span><span class="line"><span class="cl">dev_display (Region)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* ---- 4. 设置 clutter 参数 ----
+</span></span><span class="line"><span class="cl">set_shape_model_clutter (ROI_1, ModelID, HomMat2D, ClutterContrast, &#39;clutter_border_mode&#39;, &#39;clutter_border_average&#39;)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* ---- 5. 用双值 MinScore = [minScore, maxClutter] 搜索 ----
+</span></span><span class="line"><span class="cl">* maxClutter=0.01：几乎不允许 clutter，只保留邻域干净的实例
+</span></span><span class="line"><span class="cl">find_shape_model (R, ModelID, AngleStart, AngleExtent, [0.5, 0.01], 0, 0.5, &#39;least_squares&#39;, 0, 0.9, Row1, Column1, Angle1, Score1)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* Score1 后半段为 clutter 分数
+</span></span><span class="line"><span class="cl">Clutter := Score1[|Score1| / 2:|Score1| - 1]
+</span></span><span class="line"><span class="cl">Score   := Score1[0:|Score1| / 2 - 1]
+</span></span><span class="line"><span class="cl">dev_display_shape_matching_results (ModelID, [&#39;red&#39;, &#39;blue&#39;], Row1, Column1, Angle1, 1, 1, 0)
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">* ---- 6. 关闭 clutter，对比传统匹配效果（MinScore 恢复单值）----
+</span></span><span class="line"><span class="cl">set_shape_model_param (ModelID, &#39;use_clutter&#39;, &#39;false&#39;)
+</span></span><span class="line"><span class="cl">find_shape_model (R, ModelID, AngleStart, AngleExtent, 0.5, 0, 0.5, &#39;least_squares&#39;, 0, 0.9, Row1, Column1, Angle1, Score1)
+</span></span><span class="line"><span class="cl">dev_display_shape_matching_results (ModelID, [&#39;red&#39;, &#39;blue&#39;], Row1, Column1, Angle1, 1, 1, 0)
+</span></span></code></pre></td></tr></table>
+</div>
+</div><h3 id="代码中的几个注意点">代码中的几个注意点
+</h3><ul>
+<li><code>get_shape_model_params</code> 原本调用了两次，内容重复，保留一次即可。</li>
+<li><code>determine_shape_model_params</code> 传入 <code>Contrast := -1</code>（自动模式），它会重新估计对比度迟滞阈值，所以后续 <code>ParameterValue</code> 与建模时自动对比度一致。</li>
+<li><code>find_shape_model</code> 建模 / 求 <code>HomMat2D</code> 时在 <code>ImageReduced</code> 上搜索没有问题（就是模型图像本身）；正式搜索应作用在完整待检图像上。</li>
+<li>正式产线使用时，<code>ImageReduced</code> / <code>R</code> 的通道选择要固定，且要确保 clutter 阈值随光照稳定。</li>
+</ul>
+<h2 id="参数速查">参数速查
+</h2><h3 id="set_shape_model_clutter"><code>set_shape_model_clutter</code>
+</h3><div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-fallback" data-lang="fallback"><span class="line"><span class="cl">set_shape_model_clutter ( ClutterRegion : : ModelID, HomMat2D, ClutterContrast, GenParamName, GenParamValue : )
+</span></span></code></pre></td></tr></table>
+</div>
+</div><div class="table-wrapper"><table>
+  <thead>
+      <tr>
+          <th>参数</th>
+          <th>含义</th>
+          <th>要点</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td><code>ClutterRegion</code></td>
+          <td>不应出现 clutter 边缘的区域</td>
+          <td>在图像坐标下相对某个正确匹配圈出；不要贴模型轮廓太近；大尺度范围搜索时圈大些</td>
+      </tr>
+      <tr>
+          <td><code>ModelID</code></td>
+          <td>形状模型句柄（状态被修改）</td>
+          <td>支持 shape / scaled / aniso 及 <code>_xld</code> 版本</td>
+      </tr>
+      <tr>
+          <td><code>HomMat2D</code></td>
+          <td>模型→图像的变换矩阵</td>
+          <td>用 <code>get_hom_mat2d_from_matching_result</code> 获得</td>
+      </tr>
+      <tr>
+          <td><code>ClutterContrast</code></td>
+          <td>计为 clutter 边缘的最小对比度（默认 128）</td>
+          <td><strong>不得小于模型 <code>MinContrast</code>，否则报错</strong>；推荐用 <code>contrast_hyst</code> 中点估计</td>
+      </tr>
+      <tr>
+          <td><code>GenParamName/Value</code></td>
+          <td>目前仅 <code>'clutter_border_mode'</code></td>
+          <td><code>'clutter_border_average'</code>(默认) / <code>'clutter_border_empty'</code></td>
+      </tr>
+  </tbody>
+</table></div>
+<h3 id="find-算子-minscore启用-clutter-后">find 算子 <code>MinScore</code>（启用 clutter 后）
+</h3><div class="table-wrapper"><table>
+  <thead>
+      <tr>
+          <th>场景</th>
+          <th>传值</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>未启用 clutter</td>
+          <td><code>MinScore := 0.5</code></td>
+      </tr>
+      <tr>
+          <td>已启用 clutter</td>
+          <td><code>MinScore := [0.5, 0.01]</code>（第 2 值为 maxClutter）</td>
+      </tr>
+  </tbody>
+</table></div>
+<h2 id="调参建议与注意事项">调参建议与注意事项
+</h2><ul>
+<li><strong><code>ClutterContrast</code></strong>：用 <code>'contrast_hyst'</code> 中点估计后，可视化的红色区域应恰好覆盖需要排除的真实结构。可通过中点的 0.8~1.2 倍率微调；绝不能低于模型 <code>MinContrast</code>。</li>
+<li><strong><code>maxClutter</code>（MinScore 第 2 值）</strong>：连续调节“允许的脏度”，且<strong>不改变运行时间</strong>，是最主要的筛选旋钮。</li>
+<li><strong>光照敏感性</strong>：所有基于形状匹配的输出里，clutter 分数对光照变化最敏感，光照不稳时应留裕量或先做光照归一化。</li>
+<li><strong>ClutterRegion 选择</strong>：应覆盖“所有预期形态”的杂边位置；大尺度范围（Scale 变化大）时宁可圈大。</li>
+<li><strong>性能</strong>：启用 clutter 后运行时间只增不减，<code>NumMatches=0</code> 时最明显；需要极致速度时谨慎使用。</li>
+<li><strong>查询与关闭</strong>：用 <code>get_shape_model_clutter</code> 查询；用 <code>set_shape_model_param(..., 'use_clutter', 'false')</code> 关闭后，<code>MinScore</code> 必须恢复为单值，否则报错。</li>
+</ul>
+<h2 id="一句话总结">一句话总结
+</h2><p>给形状模型加一个“邻域洁净度”约束：用 <code>HomMat2D</code> 把手工圈定的 <code>ClutterRegion</code> 绑定到模型坐标系，用 <code>sobel_amp + determine_shape_model_params 'contrast_hyst'</code> 自适应估计 <code>ClutterContrast</code>，搜索时传 <code>[minScore, maxClutter]</code>，并从 <code>Score</code> 后半段读回 clutter 分数即可过滤掉邻域不干净的候选。</p>
+
+</section>
+
+
+    <footer class="article-footer">
+    
+    <section class="article-tags">
+        
+            <a href="/tags/halcon/">Halcon</a>
+        
+            <a href="/tags/%E5%BD%A2%E7%8A%B6%E5%8C%B9%E9%85%8D/">形状匹配</a>
+        
+            <a href="/tags/clutter/">Clutter</a>
+        
+            <a href="/tags/%E6%9C%BA%E5%99%A8%E8%A7%86%E8%A7%89/">机器视觉</a>
+        
+    </section>
+
+
+    
+    <section class="article-copyright">
+        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-copyright" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <circle cx="12" cy="12" r="9" />
+  <path d="M14.5 9a3.5 4 0 1 0 0 6" />
+</svg>
+
+
+
+        <span>Licensed under CC BY-NC-SA 4.0</span>
+    </section>
+    </footer>
+
+
+    
+</article>
+
+    
+
+    
+
+<aside class="related-content--wrapper">
+    <h2 class="section-title">Related content</h2>
+    <div class="related-content">
+        <div class="flex article-list--tile">
+            
+                
+<article class="has-image">
+    <a href="/p/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0%E7%9A%84%E4%B8%80%E4%BA%9B%E7%90%86%E5%BF%B5/">
+        
+        
+            <div class="article-image">
+                
+                    <img src="https://www.notion.so/images/page-cover/webb2.jpg" loading="lazy" data-key="深度学习的一些理念" data-hash="https://www.notion.so/images/page-cover/webb2.jpg"/>
+                
+            </div>
+        
+
+        <div class="article-details">
+            <h2 class="article-title">深度学习的一些理念</h2>
+        </div>
+    </a>
+</article>
+
+            
+        </div>
+    </div>
+</aside>
+
+     
+    
+        
+    <script
+    src="https://giscus.app/client.js"
+    data-repo="dumbnessrf/dumbnessrf.github.io"
+    data-repo-id="R_kgDOOyAbRA"
+    data-category="Announcements"
+    data-category-id="DIC_kwDOOyAbRM4CquJK"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="top"
+    data-theme="light"
+    data-lang="en"
+    data-loading=""
+    crossorigin="anonymous"
+    async
+></script>
+<script>
+    function setGiscusTheme(theme) {
+        let giscus = document.querySelector("iframe.giscus-frame");
+        if (giscus) {
+            giscus.contentWindow.postMessage(
+                {
+                    giscus: {
+                        setConfig: {
+                            theme: theme,
+                        },
+                    },
+                },
+                "https://giscus.app"
+            );
+        }
+    }
+
+    (function () {
+        addEventListener("message", (e) => {
+            if (event.origin !== "https://giscus.app") return;
+            handler();
+        });
+        window.addEventListener("onColorSchemeChange", handler);
+
+        function handler() {
+            if (document.documentElement.dataset.scheme === "light") {
+                setGiscusTheme('light');
+            } else {
+                setGiscusTheme('dark_dimmed');
+            }
+        }
+    })();
+</script>
+
+    
+
+    <footer class="site-footer">
+    <section class="copyright">
+        &copy; 
+        
+            2020 - 
+        
+        2026 飞人博尔特的摄影师
+    </section>
+    
+    <section class="powerby">
+        Built with <a href="https://gohugo.io/" target="_blank" rel="noopener">Hugo</a> <br />
+        Theme <b><a href="https://github.com/CaiJimmy/hugo-theme-stack" target="_blank" rel="noopener" data-version="3.30.0">Stack</a></b> designed by <a href="https://jimmycai.com" target="_blank" rel="noopener">Jimmy</a>
+    </section>
+</footer>
+
+
+    
+<div class="pswp" tabindex="-1" role="dialog" aria-hidden="true">
+
+    
+    <div class="pswp__bg"></div>
+
+    
+    <div class="pswp__scroll-wrap">
+
+        
+        <div class="pswp__container">
+            <div class="pswp__item"></div>
+            <div class="pswp__item"></div>
+            <div class="pswp__item"></div>
+        </div>
+
+        
+        <div class="pswp__ui pswp__ui--hidden">
+
+            <div class="pswp__top-bar">
+
+                
+
+                <div class="pswp__counter"></div>
+
+                <button class="pswp__button pswp__button--close" title="Close (Esc)"></button>
+
+                <button class="pswp__button pswp__button--share" title="Share"></button>
+
+                <button class="pswp__button pswp__button--fs" title="Toggle fullscreen"></button>
+
+                <button class="pswp__button pswp__button--zoom" title="Zoom in/out"></button>
+
+                
+                
+                <div class="pswp__preloader">
+                    <div class="pswp__preloader__icn">
+                        <div class="pswp__preloader__cut">
+                            <div class="pswp__preloader__donut"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pswp__share-modal pswp__share-modal--hidden pswp__single-tap">
+                <div class="pswp__share-tooltip"></div>
+            </div>
+
+            <button class="pswp__button pswp__button--arrow--left" title="Previous (arrow left)">
+            </button>
+
+            <button class="pswp__button pswp__button--arrow--right" title="Next (arrow right)">
+            </button>
+
+            <div class="pswp__caption">
+                <div class="pswp__caption__center"></div>
+            </div>
+
+        </div>
+
+    </div>
+
+</div><script 
+                src="https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.js"integrity="sha256-ePwmChbbvXbsO02lbM3HoHbSHTHFAeChekF1xKJdleo="crossorigin="anonymous"
+                defer
+                >
+            </script><script 
+                src="https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe-ui-default.min.js"integrity="sha256-UKkzOn/w1mBxRmLLGrSeyB4e1xbrp4xylgAWb3M42pU="crossorigin="anonymous"
+                defer
+                >
+            </script><link 
+                rel="stylesheet" 
+                href="https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/default-skin/default-skin.min.css"crossorigin="anonymous"
+            ><link 
+                rel="stylesheet" 
+                href="https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.css"crossorigin="anonymous"
+            >
+
+            </main>
+        </div>
+        <script 
+                src="https://cdn.jsdelivr.net/npm/node-vibrant@3.1.6/dist/vibrant.min.js"integrity="sha256-awcR2jno4kI5X0zL8ex0vi2z&#43;KMkF24hUW8WePSA9HM="crossorigin="anonymous"
+                
+                >
+            </script><script type="text/javascript" src="/ts/main.1e9a3bafd846ced4c345d084b355fb8c7bae75701c338f8a1f8a82c780137826.js" defer></script>
+<script>
+    (function () {
+        const customFont = document.createElement('link');
+        customFont.href = "https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap";
+
+        customFont.type = "text/css";
+        customFont.rel = "stylesheet";
+
+        document.head.appendChild(customFont);
+    }());
+</script>
+
+<script defer src="https://cn.vercount.one/js"></script>
+
+<script>
+    function showHideView() {
+        
+        let viewCounts = document.querySelectorAll("#viewCount");
+        if (viewCounts) {
+            
+            let article =  document.querySelector(".article-page");
+            if (!article) {
+                viewCounts.forEach(ele => {
+                    ele.style.display = 'none';
+                });
+            }
+        }
+    }
+    
+    showHideView();
+</script>
+    </body>
+</html>

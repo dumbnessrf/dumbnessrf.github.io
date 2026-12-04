@@ -1,0 +1,465 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+    <channel>
+        <title>形状匹配 on 飞人博尔特的摄影师</title>
+        <link>https://dumbnessrf.github.io/tags/%E5%BD%A2%E7%8A%B6%E5%8C%B9%E9%85%8D/</link>
+        <description>Recent content in 形状匹配 on 飞人博尔特的摄影师</description>
+        <generator>Hugo -- gohugo.io</generator>
+        <language>en</language>
+        <copyright>飞人博尔特的摄影师</copyright>
+        <lastBuildDate>Fri, 04 Dec 2026 14:31:05 +0800</lastBuildDate><atom:link href="https://dumbnessrf.github.io/tags/%E5%BD%A2%E7%8A%B6%E5%8C%B9%E9%85%8D/index.xml" rel="self" type="application/rss+xml" /><item>
+        <title>Shape-Based Matching 中的 Clutter 原理与使用说明</title>
+        <link>https://dumbnessrf.github.io/p/clutter/</link>
+        <pubDate>Fri, 04 Dec 2026 14:31:05 +0800</pubDate>
+        
+        <guid>https://dumbnessrf.github.io/p/clutter/</guid>
+        <description>&lt;img src="https://dumbnessrf.github.io/p/clutter/with-clutter.jpg" alt="Featured image of post Shape-Based Matching 中的 Clutter 原理与使用说明" /&gt;&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;算子&lt;/strong&gt;：&lt;code&gt;set_shape_model_clutter&lt;/code&gt; / &lt;code&gt;get_shape_model_clutter&lt;/code&gt;&lt;br&gt;
+&lt;strong&gt;配套 find 算子&lt;/strong&gt;：&lt;code&gt;find_shape_model&lt;/code&gt; / &lt;code&gt;find_scaled_shape_model&lt;/code&gt; / &lt;code&gt;find_aniso_shape_model&lt;/code&gt;（及 &lt;code&gt;_models&lt;/code&gt; 复数版）&lt;br&gt;
+&lt;strong&gt;适用版本&lt;/strong&gt;：HALCON 24.11 及以上&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h2 id=&#34;背景为什么需要-clutter&#34;&gt;背景：为什么需要 Clutter
+&lt;/h2&gt;&lt;p&gt;传统基于形状的匹配只评价“模型轮廓本身在图像中被找到的程度（Score）”，完全不关心模型&lt;strong&gt;周边区域&lt;/strong&gt;长什么样。&lt;/p&gt;
+&lt;p&gt;当目标呈&lt;strong&gt;重复 / 阵列排布&lt;/strong&gt;（例如 BGA 焊球阵列），一个焊球模板会在整块阵列中匹配出大量位置相同、得分都很高的结果。此时仅靠 &lt;code&gt;MinScore&lt;/code&gt; 和 &lt;code&gt;NumMatches&lt;/code&gt; 无法只保留“想要的那些实例”——它们的轮廓得分几乎一样高。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;set_shape_model_clutter&lt;/code&gt; 给模型增加一条**“邻域洁净度”约束**：在模型附近指定一块区域（&lt;code&gt;ClutterRegion&lt;/code&gt;），该区域内&lt;strong&gt;不允许（或只允许很少）出现强边缘&lt;/strong&gt;。搜索时如果候选位姿的邻域里出现了超出阈值的边缘（比如相邻焊球），就会得到较高的 clutter 分数而被淘汰。&lt;/p&gt;
+&lt;p&gt;核心思想：&lt;strong&gt;匹配判定从“像不像”扩展为“像 + 邻域干不干净”&lt;/strong&gt;。&lt;/p&gt;
+&lt;h2 id=&#34;原理&#34;&gt;原理
+&lt;/h2&gt;&lt;h3 id=&#34;clutter-分数如何计算&#34;&gt;Clutter 分数如何计算
+&lt;/h3&gt;&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;ClutterRegion&lt;/code&gt; 是在&lt;strong&gt;某张图里、某个已知正确匹配位置&lt;/strong&gt;上手工圈出的区域，并配合该匹配的变换矩阵 &lt;code&gt;HomMat2D&lt;/code&gt;（模型坐标 → 图像坐标）一起传入。&lt;/li&gt;
+&lt;li&gt;算子内部用 &lt;code&gt;HomMat2D&lt;/code&gt; 把 &lt;code&gt;ClutterRegion&lt;/code&gt; &lt;strong&gt;反变换回模型坐标系&lt;/strong&gt;并存储。之后任意候选位姿搜索时，这块区域会跟随模型一起变换。&lt;/li&gt;
+&lt;li&gt;搜索时，落在变换后 clutter 区域内的边缘，若其&lt;strong&gt;对比度 &amp;gt; &lt;code&gt;ClutterContrast&lt;/code&gt;&lt;/strong&gt;，就算作 clutter。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;clutter 分数 = 区域被 clutter 边缘填满的比例（0 ~ 1）&lt;/strong&gt;。例如区域填了一半，clutter 分数就是 &lt;code&gt;0.5&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;clutter 边缘的&lt;strong&gt;极性被忽略&lt;/strong&gt;（亮压暗与暗压亮等价），与模型 &lt;code&gt;Metric&lt;/code&gt; 无关。&lt;/li&gt;
+&lt;li&gt;它&lt;strong&gt;不改变模型匹配分数&lt;/strong&gt;，只是在匹配分数之外额外增加一维“邻域洁净度”。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&#34;minscore-变成两个值&#34;&gt;MinScore 变成两个值
+&lt;/h3&gt;&lt;p&gt;调用 &lt;code&gt;set_shape_model_clutter&lt;/code&gt; 后，模型的 &lt;code&gt;&#39;use_clutter&#39;&lt;/code&gt; &lt;strong&gt;自动变为启用&lt;/strong&gt;。此时 find 算子的输入 &lt;code&gt;MinScore&lt;/code&gt; 必须传两个值：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;div class=&#34;chroma&#34;&gt;
+&lt;table class=&#34;lntable&#34;&gt;&lt;tr&gt;&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code&gt;&lt;span class=&#34;lnt&#34;&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-fallback&#34; data-lang=&#34;fallback&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;MinScore := [minScore, maxClutter]
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;table&gt;
+  &lt;thead&gt;
+      &lt;tr&gt;
+          &lt;th&gt;位置&lt;/th&gt;
+          &lt;th&gt;含义&lt;/th&gt;
+      &lt;/tr&gt;
+  &lt;/thead&gt;
+  &lt;tbody&gt;
+      &lt;tr&gt;
+          &lt;td&gt;第 1 个值&lt;/td&gt;
+          &lt;td&gt;原匹配分数下限（模型可见度）&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;第 2 个值&lt;/td&gt;
+          &lt;td&gt;clutter 分数&lt;strong&gt;上限&lt;/strong&gt;（越小越严格，0 表示几乎不允许杂边）&lt;/td&gt;
+      &lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;候选必须同时满足 &lt;code&gt;匹配分数 &amp;gt;= minScore&lt;/code&gt; 且 &lt;code&gt;clutter &amp;lt;= maxClutter&lt;/code&gt; 才会被返回。&lt;/p&gt;
+&lt;h3 id=&#34;score-输出结构变化&#34;&gt;Score 输出结构变化
+&lt;/h3&gt;&lt;p&gt;启用 clutter 后，find 算子的输出 &lt;code&gt;Score&lt;/code&gt; 长度变为 &lt;code&gt;2 * 匹配数&lt;/code&gt;：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;div class=&#34;chroma&#34;&gt;
+&lt;table class=&#34;lntable&#34;&gt;&lt;tr&gt;&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code&gt;&lt;span class=&#34;lnt&#34;&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-fallback&#34; data-lang=&#34;fallback&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;Score = [匹配分数1, 匹配分数2, ..., clutter分数1, clutter分数2, ...]
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;前半段是匹配分数，后半段是对应的 clutter 分数。常用拆分方式：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;div class=&#34;chroma&#34;&gt;
+&lt;table class=&#34;lntable&#34;&gt;&lt;tr&gt;&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code&gt;&lt;span class=&#34;lnt&#34;&gt;1
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;2
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-fallback&#34; data-lang=&#34;fallback&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;Clutter := Score1[|Score1| / 2:|Score1| - 1]
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;Score   := Score1[0:|Score1| / 2 - 1]
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;h3 id=&#34;nummatches-的行为&#34;&gt;NumMatches 的行为
+&lt;/h3&gt;&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;MinScore&lt;/code&gt; 优先级高于 &lt;code&gt;NumMatches&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;想拿到&lt;strong&gt;所有&lt;/strong&gt;满足 &lt;code&gt;[minScore, maxClutter]&lt;/code&gt; 的实例，&lt;code&gt;NumMatches&lt;/code&gt; 必须设为 &lt;code&gt;0&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;启用 clutter 时若 &lt;code&gt;NumMatches &amp;gt; 0&lt;/code&gt;，则在候选里按 clutter 更优来挑选返回。&lt;/li&gt;
+&lt;li&gt;启用 clutter 后，跟踪过程不提前剔除候选，&lt;strong&gt;运行时间只增不减&lt;/strong&gt;。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&#34;边界模式-clutter_border_mode&#34;&gt;边界模式 &lt;code&gt;clutter_border_mode&lt;/code&gt;
+&lt;/h3&gt;&lt;p&gt;当匹配靠近图像边界、clutter 区域一部分落在图像外时：&lt;/p&gt;
+&lt;table&gt;
+  &lt;thead&gt;
+      &lt;tr&gt;
+          &lt;th&gt;取值&lt;/th&gt;
+          &lt;th&gt;含义&lt;/th&gt;
+      &lt;/tr&gt;
+  &lt;/thead&gt;
+  &lt;tbody&gt;
+      &lt;tr&gt;
+          &lt;td&gt;&lt;code&gt;&#39;clutter_border_average&#39;&lt;/code&gt;（默认）&lt;/td&gt;
+          &lt;td&gt;图像外部分按可见部分的平均填充度估计；区域完全不可见时 clutter 分数记 0。注意这会让不在边界的匹配 clutter 分数也偏高&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;&lt;code&gt;&#39;clutter_border_empty&#39;&lt;/code&gt;&lt;/td&gt;
+          &lt;td&gt;图像外部分视为空（不贡献 clutter）&lt;/td&gt;
+      &lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h3 id=&#34;开关控制&#34;&gt;开关控制
+&lt;/h3&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;div class=&#34;chroma&#34;&gt;
+&lt;table class=&#34;lntable&#34;&gt;&lt;tr&gt;&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code&gt;&lt;span class=&#34;lnt&#34;&gt;1
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;2
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;3
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;4
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-fallback&#34; data-lang=&#34;fallback&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;set_shape_model_clutter (...)                              // 设置后自动启用
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;set_shape_model_param (ModelID, &amp;#39;use_clutter&amp;#39;, &amp;#39;false&amp;#39;)    // 关闭；MinScore 恢复单值
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;set_shape_model_param (ModelID, &amp;#39;use_clutter&amp;#39;, &amp;#39;true&amp;#39;)     // 重新启用
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;get_shape_model_clutter (ModelID, ...)                     // 查询已设置的 clutter 参数
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;h2 id=&#34;cluttercontrast-的确定方法重点&#34;&gt;ClutterContrast 的确定方法（重点）
+&lt;/h2&gt;&lt;p&gt;&lt;code&gt;ClutterContrast&lt;/code&gt; 决定“区域内多大的边缘才算 clutter”。&lt;strong&gt;推荐用数据驱动的方式自动估计&lt;/strong&gt;，而不是拍一个固定值。推荐流程如下：&lt;/p&gt;
+&lt;div class=&#34;highlight&#34;&gt;&lt;div class=&#34;chroma&#34;&gt;
+&lt;table class=&#34;lntable&#34;&gt;&lt;tr&gt;&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code&gt;&lt;span class=&#34;lnt&#34;&gt; 1
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 2
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 3
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 4
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 5
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 6
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 7
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 8
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 9
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;10
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;11
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;12
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-fallback&#34; data-lang=&#34;fallback&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* 1) 用 Sobel 梯度幅值图直观反映边缘强度
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;sobel_amp (R, EdgeAmplitude, &amp;#39;sum_sqrt&amp;#39;, 3)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* 2) 让 HALCON 根据模型图像估计对比度迟滞阈值 [低, 高]
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;Contrast := -1
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;determine_shape_model_params (ImageReduced, NumLevels, AngleStart, AngleExtent, ScaleMin, ScaleMax, &amp;#39;none&amp;#39;, Metric, Contrast, MinContrast, &amp;#39;contrast_hyst&amp;#39;, ParameterName, ParameterValue)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* 3) 取两点中点作为 ClutterContrast
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;ClutterContrast := (ParameterValue[0] + ParameterValue[1]) / 2
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* 4) 可视化验证：看看有多少像素超过该阈值
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;threshold (EdgeAmplitude, Region, ClutterContrast, 255)
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;h3 id=&#34;为什么这样取更好&#34;&gt;为什么这样取更好
+&lt;/h3&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;&#39;contrast_hyst&#39;&lt;/code&gt; 返回迟滞双阈值&lt;/strong&gt;：&lt;code&gt;ParameterValue[0]&lt;/code&gt; 是低阈值、&lt;code&gt;ParameterValue[1]&lt;/code&gt; 是高阈值，正是 HALCON 建模时用来提取模型边缘的对比度范围。取&lt;strong&gt;中点&lt;/strong&gt;作为 &lt;code&gt;ClutterContrast&lt;/code&gt;，意味着 clutter 区域内只有&lt;strong&gt;至少和模型边缘一样明显&lt;/strong&gt;的结构才会被计为 clutter。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;自适应图像噪声与光照&lt;/strong&gt;：阈值来自当前图像本身，而不是人拍脑袋的固定值。光照、曝光、噪声变化时结果更稳。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;与建模对比度一致&lt;/strong&gt;：模型认为“值得关注”的边缘强度是多少，clutter 判定就以同一量级为准，避免把纹理噪声误判成 clutter，也能稳定检出真正的邻近结构（如相邻焊球）。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;避免越界报错&lt;/strong&gt;：&lt;code&gt;ClutterContrast&lt;/code&gt; 不得小于模型的 &lt;code&gt;MinContrast&lt;/code&gt;。用这套方法估计出的值天然与模型参数同量级，更安全。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;code&gt;sobel_amp (..., &#39;sum_sqrt&#39;, 3)&lt;/code&gt; + &lt;code&gt;threshold&lt;/code&gt; 只是用于&lt;strong&gt;人工核验&lt;/strong&gt;：在可视化窗口里看红色区域（超过阈值的像素）是否恰好覆盖了需要被排除的真实结构，而不覆盖正常背景。若覆盖过多或过少，可在此步微调系数（如对中点再乘 0.8 ~ 1.2）。&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;备选做法：直接把建模时的 &lt;code&gt;Contrast&lt;/code&gt; 用作 &lt;code&gt;ClutterContrast&lt;/code&gt;（文档说明在很多场景也合理），但需保证 &lt;code&gt;Contrast &amp;gt;= MinContrast&lt;/code&gt;，且在光照波动大时不如上面的自适应方法稳。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h2 id=&#34;使用步骤配图示&#34;&gt;使用步骤（配图示）
+&lt;/h2&gt;&lt;ol&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;建正常模型&lt;/strong&gt;：在模型图上圈出模型 ROI，&lt;code&gt;create_shape_model&lt;/code&gt; 建模型。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;取一个正确匹配算 &lt;code&gt;HomMat2D&lt;/code&gt;&lt;/strong&gt;：先 &lt;code&gt;find_shape_model&lt;/code&gt; 找到目标，再用 &lt;code&gt;get_hom_mat2d_from_matching_result&lt;/code&gt; 得到变换矩阵。&lt;/p&gt;
+&lt;p&gt;&lt;img src=&#34;https://dumbnessrf.github.io/p/clutter/template-contour.jpg&#34;
+	width=&#34;1426&#34;
+	height=&#34;1089&#34;
+	srcset=&#34;https://dumbnessrf.github.io/p/clutter/template-contour_hu_251e3ad1f8cdc800.jpg 480w, https://dumbnessrf.github.io/p/clutter/template-contour_hu_6367c46ac31e5508.jpg 1024w&#34;
+	loading=&#34;lazy&#34;
+	
+		alt=&#34;模板轮廓示意图&#34;
+	
+	
+		class=&#34;gallery-image&#34; 
+		data-flex-grow=&#34;130&#34;
+		data-flex-basis=&#34;314px&#34;
+	
+&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;圈 &lt;code&gt;ClutterRegion&lt;/code&gt;&lt;/strong&gt;：在匹配图上画出“不该有边缘”的邻域（相对某个正确匹配位置）。建议不要贴模型轮廓太近以增强鲁棒性；大尺度范围搜索时区域宁可圈大一点。&lt;/p&gt;
+&lt;p&gt;&lt;img src=&#34;https://dumbnessrf.github.io/p/clutter/clutter-region.jpg&#34;
+	width=&#34;1453&#34;
+	height=&#34;1094&#34;
+	srcset=&#34;https://dumbnessrf.github.io/p/clutter/clutter-region_hu_c59b5b776da66e1c.jpg 480w, https://dumbnessrf.github.io/p/clutter/clutter-region_hu_65a63cdeb43c868e.jpg 1024w&#34;
+	loading=&#34;lazy&#34;
+	
+		alt=&#34;Clutter 区域示意图&#34;
+	
+	
+		class=&#34;gallery-image&#34; 
+		data-flex-grow=&#34;132&#34;
+		data-flex-basis=&#34;318px&#34;
+	
+&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;确定 &lt;code&gt;ClutterContrast&lt;/code&gt;&lt;/strong&gt;：用上文「ClutterContrast 的确定方法」里的 &lt;code&gt;sobel_amp + determine_shape_model_params &#39;contrast_hyst&#39;&lt;/code&gt; 方法，并可视化核验。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;写入模型&lt;/strong&gt;：&lt;code&gt;set_shape_model_clutter (ClutterRegion, ModelID, HomMat2D, ClutterContrast, &#39;clutter_border_mode&#39;, &#39;clutter_border_average&#39;)&lt;/code&gt;。&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;用 &lt;code&gt;[minScore, maxClutter]&lt;/code&gt; 搜索&lt;/strong&gt;：调 &lt;code&gt;maxClutter&lt;/code&gt; 直到只剩想要的结果。对比关闭 / 开启效果：&lt;/p&gt;
+&lt;p&gt;&lt;img src=&#34;https://dumbnessrf.github.io/p/clutter/without-clutter.jpg&#34;
+	width=&#34;1600&#34;
+	height=&#34;824&#34;
+	srcset=&#34;https://dumbnessrf.github.io/p/clutter/without-clutter_hu_561f7d9a18b8ad7.jpg 480w, https://dumbnessrf.github.io/p/clutter/without-clutter_hu_fe057b0d90eac53e.jpg 1024w&#34;
+	loading=&#34;lazy&#34;
+	
+		alt=&#34;没开启 Clutter 效果示意图&#34;
+	
+	
+		class=&#34;gallery-image&#34; 
+		data-flex-grow=&#34;194&#34;
+		data-flex-basis=&#34;466px&#34;
+	
+&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img src=&#34;https://dumbnessrf.github.io/p/clutter/with-clutter.jpg&#34;
+	width=&#34;1600&#34;
+	height=&#34;722&#34;
+	srcset=&#34;https://dumbnessrf.github.io/p/clutter/with-clutter_hu_d046a68f91e59f30.jpg 480w, https://dumbnessrf.github.io/p/clutter/with-clutter_hu_46fca69b0d5319eb.jpg 1024w&#34;
+	loading=&#34;lazy&#34;
+	
+		alt=&#34;开启 Clutter 效果示意图&#34;
+	
+	
+		class=&#34;gallery-image&#34; 
+		data-flex-grow=&#34;221&#34;
+		data-flex-basis=&#34;531px&#34;
+	
+&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;读回结果&lt;/strong&gt;：&lt;code&gt;Score&lt;/code&gt; 前半是匹配分数、后半是 clutter 分数；可用 &lt;code&gt;use_clutter=&#39;false&#39;&lt;/code&gt; 随时回到传统匹配行为。&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h2 id=&#34;完整示例代码&#34;&gt;完整示例代码
+&lt;/h2&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;div class=&#34;chroma&#34;&gt;
+&lt;table class=&#34;lntable&#34;&gt;&lt;tr&gt;&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code&gt;&lt;span class=&#34;lnt&#34;&gt; 1
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 2
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 3
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 4
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 5
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 6
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 7
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 8
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt; 9
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;10
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;11
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;12
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;13
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;14
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;15
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;16
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;17
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;18
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;19
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;20
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;21
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;22
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;23
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;24
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;25
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;26
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;27
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;28
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;29
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;30
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;31
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;32
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;33
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;34
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;35
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;36
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;37
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;38
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;39
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;40
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;41
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;42
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;43
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;44
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;45
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;46
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;47
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;48
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;49
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;50
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;51
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;52
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;53
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;54
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;55
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;56
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;57
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;58
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;59
+&lt;/span&gt;&lt;span class=&#34;lnt&#34;&gt;60
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-fallback&#34; data-lang=&#34;fallback&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;*============================================================
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* 基于 set_shape_model_clutter 的匹配示例
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* 流程：建模 -&amp;gt; 求 HomMat2D -&amp;gt; 估计 ClutterContrast -&amp;gt; 设置 clutter -&amp;gt; 双值 MinScore 搜索
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;*============================================================
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* ---- 1. 读取图像并建模型 ----
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;read_image (Pic20261110154955132, &amp;#39;C:/Users/Administrator/Desktop/heibai/Pic_20261110154955132.bmp&amp;#39;)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;decompose3 (Pic20261110154955132, R, G, B)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* 模型 ROI（只取目标区域建模）
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;gen_rectangle1 (ROI_0, 2130.3, 1014.6, 2699.49, 1606.34)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;reduce_domain (R, ROI_0, ImageReduced)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* Clutter 区域（不允许出现强边缘的邻域）
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;gen_rectangle1 (ROI_1, 2635.09, 1098.68, 2750.88, 1533.21)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;create_shape_model (ImageReduced, &amp;#39;auto&amp;#39;, -0.39, 0.79, &amp;#39;auto&amp;#39;, &amp;#39;auto&amp;#39;, &amp;#39;use_polarity&amp;#39;, &amp;#39;auto&amp;#39;, &amp;#39;auto&amp;#39;, ModelID)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* ---- 2. 求一个正确匹配的变换矩阵 HomMat2D ----
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;find_shape_model (ImageReduced, ModelID, -0.39, 0.79, 0.5, 1, 0.5, &amp;#39;least_squares&amp;#39;, 0, 0.9, Row, Column, Angle, Score)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;get_hom_mat2d_from_matching_result (Row, Column, Angle, 1, 1, HomMat2D)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* 可视化模型轮廓（调试用）
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;get_shape_model_contours (ModelContours, ModelID, 1)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;affine_trans_contour_xld (ModelContours, ContoursAffineTrans, HomMat2D)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* ---- 3. 用 sobel_amp + determine_shape_model_params 估计 ClutterContrast ----
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;get_shape_model_params (ModelID, NumLevels, AngleStart, AngleExtent, AngleStep, ScaleMin, ScaleMax, ScaleStep, Metric, MinContrast)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;sobel_amp (R, EdgeAmplitude, &amp;#39;sum_sqrt&amp;#39;, 3)                 // 边缘强度图（用于可视化核验）
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;Contrast := -1
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* &amp;#39;contrast_hyst&amp;#39; 返回迟滞双阈值 [低, 高]，即建模提取边缘所用的对比度范围
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;determine_shape_model_params (ImageReduced, NumLevels, AngleStart, AngleExtent, ScaleMin, ScaleMax, &amp;#39;none&amp;#39;, Metric, Contrast, MinContrast, &amp;#39;contrast_hyst&amp;#39;, ParameterName, ParameterValue)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;ClutterContrast := (ParameterValue[0] + ParameterValue[1]) / 2   // 取中点作为 clutter 阈值
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;threshold (EdgeAmplitude, Region, ClutterContrast, 255)     // 核验：多少像素超过该阈值
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;dev_clear_window ()
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;dev_display (EdgeAmplitude)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;dev_disp_text (&amp;#39;Specify the ClutterContrast.&amp;#39;, &amp;#39;window&amp;#39;, &amp;#39;top&amp;#39;, &amp;#39;left&amp;#39;, &amp;#39;black&amp;#39;, [], [])
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;dev_set_color (&amp;#39;red&amp;#39;)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;dev_display (Region)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* ---- 4. 设置 clutter 参数 ----
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;set_shape_model_clutter (ROI_1, ModelID, HomMat2D, ClutterContrast, &amp;#39;clutter_border_mode&amp;#39;, &amp;#39;clutter_border_average&amp;#39;)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* ---- 5. 用双值 MinScore = [minScore, maxClutter] 搜索 ----
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* maxClutter=0.01：几乎不允许 clutter，只保留邻域干净的实例
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;find_shape_model (R, ModelID, AngleStart, AngleExtent, [0.5, 0.01], 0, 0.5, &amp;#39;least_squares&amp;#39;, 0, 0.9, Row1, Column1, Angle1, Score1)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* Score1 后半段为 clutter 分数
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;Clutter := Score1[|Score1| / 2:|Score1| - 1]
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;Score   := Score1[0:|Score1| / 2 - 1]
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;dev_display_shape_matching_results (ModelID, [&amp;#39;red&amp;#39;, &amp;#39;blue&amp;#39;], Row1, Column1, Angle1, 1, 1, 0)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;* ---- 6. 关闭 clutter，对比传统匹配效果（MinScore 恢复单值）----
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;set_shape_model_param (ModelID, &amp;#39;use_clutter&amp;#39;, &amp;#39;false&amp;#39;)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;find_shape_model (R, ModelID, AngleStart, AngleExtent, 0.5, 0, 0.5, &amp;#39;least_squares&amp;#39;, 0, 0.9, Row1, Column1, Angle1, Score1)
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;dev_display_shape_matching_results (ModelID, [&amp;#39;red&amp;#39;, &amp;#39;blue&amp;#39;], Row1, Column1, Angle1, 1, 1, 0)
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;h3 id=&#34;代码中的几个注意点&#34;&gt;代码中的几个注意点
+&lt;/h3&gt;&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;get_shape_model_params&lt;/code&gt; 原本调用了两次，内容重复，保留一次即可。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;determine_shape_model_params&lt;/code&gt; 传入 &lt;code&gt;Contrast := -1&lt;/code&gt;（自动模式），它会重新估计对比度迟滞阈值，所以后续 &lt;code&gt;ParameterValue&lt;/code&gt; 与建模时自动对比度一致。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;find_shape_model&lt;/code&gt; 建模 / 求 &lt;code&gt;HomMat2D&lt;/code&gt; 时在 &lt;code&gt;ImageReduced&lt;/code&gt; 上搜索没有问题（就是模型图像本身）；正式搜索应作用在完整待检图像上。&lt;/li&gt;
+&lt;li&gt;正式产线使用时，&lt;code&gt;ImageReduced&lt;/code&gt; / &lt;code&gt;R&lt;/code&gt; 的通道选择要固定，且要确保 clutter 阈值随光照稳定。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&#34;参数速查&#34;&gt;参数速查
+&lt;/h2&gt;&lt;h3 id=&#34;set_shape_model_clutter&#34;&gt;&lt;code&gt;set_shape_model_clutter&lt;/code&gt;
+&lt;/h3&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;div class=&#34;chroma&#34;&gt;
+&lt;table class=&#34;lntable&#34;&gt;&lt;tr&gt;&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code&gt;&lt;span class=&#34;lnt&#34;&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class=&#34;lntd&#34;&gt;
+&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-fallback&#34; data-lang=&#34;fallback&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;set_shape_model_clutter ( ClutterRegion : : ModelID, HomMat2D, ClutterContrast, GenParamName, GenParamValue : )
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;table&gt;
+  &lt;thead&gt;
+      &lt;tr&gt;
+          &lt;th&gt;参数&lt;/th&gt;
+          &lt;th&gt;含义&lt;/th&gt;
+          &lt;th&gt;要点&lt;/th&gt;
+      &lt;/tr&gt;
+  &lt;/thead&gt;
+  &lt;tbody&gt;
+      &lt;tr&gt;
+          &lt;td&gt;&lt;code&gt;ClutterRegion&lt;/code&gt;&lt;/td&gt;
+          &lt;td&gt;不应出现 clutter 边缘的区域&lt;/td&gt;
+          &lt;td&gt;在图像坐标下相对某个正确匹配圈出；不要贴模型轮廓太近；大尺度范围搜索时圈大些&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;&lt;code&gt;ModelID&lt;/code&gt;&lt;/td&gt;
+          &lt;td&gt;形状模型句柄（状态被修改）&lt;/td&gt;
+          &lt;td&gt;支持 shape / scaled / aniso 及 &lt;code&gt;_xld&lt;/code&gt; 版本&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;&lt;code&gt;HomMat2D&lt;/code&gt;&lt;/td&gt;
+          &lt;td&gt;模型→图像的变换矩阵&lt;/td&gt;
+          &lt;td&gt;用 &lt;code&gt;get_hom_mat2d_from_matching_result&lt;/code&gt; 获得&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;&lt;code&gt;ClutterContrast&lt;/code&gt;&lt;/td&gt;
+          &lt;td&gt;计为 clutter 边缘的最小对比度（默认 128）&lt;/td&gt;
+          &lt;td&gt;&lt;strong&gt;不得小于模型 &lt;code&gt;MinContrast&lt;/code&gt;，否则报错&lt;/strong&gt;；推荐用 &lt;code&gt;contrast_hyst&lt;/code&gt; 中点估计&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;&lt;code&gt;GenParamName/Value&lt;/code&gt;&lt;/td&gt;
+          &lt;td&gt;目前仅 &lt;code&gt;&#39;clutter_border_mode&#39;&lt;/code&gt;&lt;/td&gt;
+          &lt;td&gt;&lt;code&gt;&#39;clutter_border_average&#39;&lt;/code&gt;(默认) / &lt;code&gt;&#39;clutter_border_empty&#39;&lt;/code&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h3 id=&#34;find-算子-minscore启用-clutter-后&#34;&gt;find 算子 &lt;code&gt;MinScore&lt;/code&gt;（启用 clutter 后）
+&lt;/h3&gt;&lt;table&gt;
+  &lt;thead&gt;
+      &lt;tr&gt;
+          &lt;th&gt;场景&lt;/th&gt;
+          &lt;th&gt;传值&lt;/th&gt;
+      &lt;/tr&gt;
+  &lt;/thead&gt;
+  &lt;tbody&gt;
+      &lt;tr&gt;
+          &lt;td&gt;未启用 clutter&lt;/td&gt;
+          &lt;td&gt;&lt;code&gt;MinScore := 0.5&lt;/code&gt;&lt;/td&gt;
+      &lt;/tr&gt;
+      &lt;tr&gt;
+          &lt;td&gt;已启用 clutter&lt;/td&gt;
+          &lt;td&gt;&lt;code&gt;MinScore := [0.5, 0.01]&lt;/code&gt;（第 2 值为 maxClutter）&lt;/td&gt;
+      &lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h2 id=&#34;调参建议与注意事项&#34;&gt;调参建议与注意事项
+&lt;/h2&gt;&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;ClutterContrast&lt;/code&gt;&lt;/strong&gt;：用 &lt;code&gt;&#39;contrast_hyst&#39;&lt;/code&gt; 中点估计后，可视化的红色区域应恰好覆盖需要排除的真实结构。可通过中点的 0.8~1.2 倍率微调；绝不能低于模型 &lt;code&gt;MinContrast&lt;/code&gt;。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;maxClutter&lt;/code&gt;（MinScore 第 2 值）&lt;/strong&gt;：连续调节“允许的脏度”，且&lt;strong&gt;不改变运行时间&lt;/strong&gt;，是最主要的筛选旋钮。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;光照敏感性&lt;/strong&gt;：所有基于形状匹配的输出里，clutter 分数对光照变化最敏感，光照不稳时应留裕量或先做光照归一化。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;ClutterRegion 选择&lt;/strong&gt;：应覆盖“所有预期形态”的杂边位置；大尺度范围（Scale 变化大）时宁可圈大。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;性能&lt;/strong&gt;：启用 clutter 后运行时间只增不减，&lt;code&gt;NumMatches=0&lt;/code&gt; 时最明显；需要极致速度时谨慎使用。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;查询与关闭&lt;/strong&gt;：用 &lt;code&gt;get_shape_model_clutter&lt;/code&gt; 查询；用 &lt;code&gt;set_shape_model_param(..., &#39;use_clutter&#39;, &#39;false&#39;)&lt;/code&gt; 关闭后，&lt;code&gt;MinScore&lt;/code&gt; 必须恢复为单值，否则报错。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&#34;一句话总结&#34;&gt;一句话总结
+&lt;/h2&gt;&lt;p&gt;给形状模型加一个“邻域洁净度”约束：用 &lt;code&gt;HomMat2D&lt;/code&gt; 把手工圈定的 &lt;code&gt;ClutterRegion&lt;/code&gt; 绑定到模型坐标系，用 &lt;code&gt;sobel_amp + determine_shape_model_params &#39;contrast_hyst&#39;&lt;/code&gt; 自适应估计 &lt;code&gt;ClutterContrast&lt;/code&gt;，搜索时传 &lt;code&gt;[minScore, maxClutter]&lt;/code&gt;，并从 &lt;code&gt;Score&lt;/code&gt; 后半段读回 clutter 分数即可过滤掉邻域不干净的候选。&lt;/p&gt;
+</description>
+        </item>
+        
+    </channel>
+</rss>
