@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+    <head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'><meta name='description' content="C# 15 带来了集合表达式参数、联合类型、封闭层次结构、带标签的 break/continue，以及旧运行时上的非虚拟静态接口成员。本文用视觉检测流程的状态机、结果模型和多相机扫描逐一演示，并说明各自的边界与运行时要求。">
+<title>C# 15 新特性实战：集合表达式参数、联合类型、封闭层次结构</title>
+
+<link rel='canonical' href='https://dumbnessrf.github.io/p/csharp15_new_features/'>
+
+<link rel="stylesheet" href="/scss/style.min.6a692fd055deae459f2a9767f57f3855ba80cafd5041317f24f7360f6ca47cdf.css"><meta property='og:title' content="C# 15 新特性实战：集合表达式参数、联合类型、封闭层次结构">
+<meta property='og:description' content="C# 15 带来了集合表达式参数、联合类型、封闭层次结构、带标签的 break/continue，以及旧运行时上的非虚拟静态接口成员。本文用视觉检测流程的状态机、结果模型和多相机扫描逐一演示，并说明各自的边界与运行时要求。">
+<meta property='og:url' content='https://dumbnessrf.github.io/p/csharp15_new_features/'>
+<meta property='og:site_name' content='飞人博尔特的摄影师'>
+<meta property='og:type' content='article'><meta property='article:section' content='Post' /><meta property='article:tag' content='csharp' /><meta property='article:tag' content='dotnet' /><meta property='article:tag' content='csharp15' /><meta property='article:tag' content='视觉框架' /><meta property='article:published_time' content='2026-12-07T10:30:00&#43;08:00'/><meta property='article:modified_time' content='2026-12-07T10:30:00&#43;08:00'/><meta property='og:image' content='https://www.notion.so/images/page-cover/met_camille_pissarro_1896.jpg' />
+<meta name="twitter:title" content="C# 15 新特性实战：集合表达式参数、联合类型、封闭层次结构">
+<meta name="twitter:description" content="C# 15 带来了集合表达式参数、联合类型、封闭层次结构、带标签的 break/continue，以及旧运行时上的非虚拟静态接口成员。本文用视觉检测流程的状态机、结果模型和多相机扫描逐一演示，并说明各自的边界与运行时要求。"><meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content='https://www.notion.so/images/page-cover/met_camille_pissarro_1896.jpg' />
+    </head>
+    <body class="
+    article-page
+    ">
+    <script>
+        (function() {
+            const colorSchemeKey = 'StackColorScheme';
+            if(!localStorage.getItem(colorSchemeKey)){
+                localStorage.setItem(colorSchemeKey, "auto");
+            }
+        })();
+    </script><script>
+    (function() {
+        const colorSchemeKey = 'StackColorScheme';
+        const colorSchemeItem = localStorage.getItem(colorSchemeKey);
+        const supportDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches === true;
+
+        if (colorSchemeItem == 'dark' || colorSchemeItem === 'auto' && supportDarkMode) {
+            
+
+            document.documentElement.dataset.scheme = 'dark';
+        } else {
+            document.documentElement.dataset.scheme = 'light';
+        }
+    })();
+</script>
+<div class="container main-container flex on-phone--column extended"><aside class="sidebar left-sidebar sticky ">
+    <button class="hamburger hamburger--spin" type="button" id="toggle-menu" aria-label="Toggle Menu">
+        <span class="hamburger-box">
+            <span class="hamburger-inner"></span>
+        </span>
+    </button>
+
+    <header>
+        
+            
+            <figure class="site-avatar">
+                <a href="/">
+                
+                    
+                    
+                    
+                        
+                        <img src="/img/avatar_hu_399193295154f0a3.png" width="300"
+                            height="302" class="site-logo" loading="lazy" alt="Avatar">
+                    
+                
+                </a>
+                
+                    <span class="emoji">🤩</span>
+                
+            </figure>
+            
+        
+        
+        <div class="site-meta">
+            <h1 class="site-name"><a href="/">飞人博尔特的摄影师</a></h1>
+            <h2 class="site-description">何当共剪西窗烛，却话巴山夜雨时</h2>
+        </div>
+    </header><ol class="menu-social">
+            
+                <li>
+                    <a 
+                        href='https://space.bilibili.com/335769294?spm_id_from=333.1007.0.0'
+                        target="_blank"
+                        title="BiliBili"
+                        rel="me"
+                    >
+                        
+                        
+                            <svg  xmlns="http://www.w3.org/2000/svg"  width="24"  height="24"  viewBox="0 0 24 24"  fill="none"  stroke="currentColor"  stroke-width="2"  stroke-linecap="round"  stroke-linejoin="round"  class="icon icon-tabler icons-tabler-outline icon-tabler-brand-bilibili"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 10a4 4 0 0 1 4 -4h10a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-10a4 4 0 0 1 -4 -4v-6z" /><path d="M8 3l2 3" /><path d="M16 3l-2 3" /><path d="M9 13v-2" /><path d="M15 11v2" /></svg>
+                        
+                    </a>
+                </li>
+            
+                <li>
+                    <a 
+                        href='https://github.com/dumbnessrf'
+                        target="_blank"
+                        title="GitHub"
+                        rel="me"
+                    >
+                        
+                        
+                            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-brand-github" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5" />
+</svg>
+
+
+
+                        
+                    </a>
+                </li>
+            
+        </ol><ol class="menu" id="main-menu">
+        
+        
+        
+        <li >
+            <a href='/' >
+                
+                
+                
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-home" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <polyline points="5 12 3 12 12 3 21 12 19 12" />
+  <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" />
+  <path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" />
+</svg>
+
+
+
+                
+                <span>主页</span>
+            </a>
+        </li>
+        
+        
+        <li >
+            <a href='/%E5%BD%92%E6%A1%A3/' >
+                
+                
+                
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-archive" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <rect x="3" y="4" width="18" height="4" rx="2" />
+  <path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10" />
+  <line x1="10" y1="12" x2="14" y2="12" />
+</svg>
+
+
+
+                
+                <span>归档</span>
+            </a>
+        </li>
+        
+        
+        <li >
+            <a href='/search/' >
+                
+                
+                
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-search" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <circle cx="10" cy="10" r="7" />
+  <line x1="21" y1="21" x2="15" y2="15" />
+</svg>
+
+
+
+                
+                <span>Search</span>
+            </a>
+        </li>
+        
+        
+        <li >
+            <a href='/about/' >
+                
+                
+                
+                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-link" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <path d="M10 14a3.5 3.5 0 0 0 5 0l4 -4a3.5 3.5 0 0 0 -5 -5l-.5 .5" />
+  <path d="M14 10a3.5 3.5 0 0 0 -5 0l-4 4a3.5 3.5 0 0 0 5 5l.5 -.5" />
+</svg>
+
+
+
+                
+                <span>关于我</span>
+            </a>
+        </li>
+        
+        <li class="menu-bottom-section">
+            <ol class="menu">
+
+                
+                    <li id="dark-mode-toggle">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-toggle-left" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <circle cx="8" cy="12" r="2" />
+  <rect x="2" y="6" width="20" height="12" rx="6" />
+</svg>
+
+
+
+                        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-toggle-right" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <circle cx="16" cy="12" r="2" />
+  <rect x="2" y="6" width="20" height="12" rx="6" />
+</svg>
+
+
+
+                        <span>Dark Mode</span>
+                    </li>
+                
+            </ol>
+        </li>
+    </ol>
+</aside>
+
+    <aside class="sidebar right-sidebar sticky">
+        
+            
+                
+    <section class="widget archives">
+        <div class="widget-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <line x1="5" y1="9" x2="19" y2="9" />
+  <line x1="5" y1="15" x2="19" y2="15" />
+  <line x1="11" y1="4" x2="7" y2="20" />
+  <line x1="17" y1="4" x2="13" y2="20" />
+</svg>
+
+
+
+        </div>
+        <h2 class="widget-title section-title">Table of contents</h2>
+        
+        <div class="widget--toc">
+            <nav id="TableOfContents">
+  <ol>
+    <li><a href="#一集合表达式参数">一、集合表达式参数</a>
+      <ol>
+        <li><a href="#11-基本语法">1.1 基本语法</a></li>
+        <li><a href="#12-工控场景一次装夹多个-roi">1.2 工控场景：一次装夹多个 ROI</a></li>
+        <li><a href="#13-目标类型有必填构造参数">1.3 目标类型有必填构造参数</a></li>
+        <li><a href="#14-集合生成器参数">1.4 集合生成器参数</a></li>
+        <li><a href="#15-限制清单">1.5 限制清单</a></li>
+      </ol>
+    </li>
+    <li><a href="#二联合类型">二、联合类型</a>
+      <ol>
+        <li><a href="#21-用-union-表达封闭的结果集">2.1 用 <code>union</code> 表达封闭的结果集</a></li>
+        <li><a href="#22-穷尽匹配">2.2 穷尽匹配</a></li>
+        <li><a href="#23-空值与可空联合">2.3 空值与可空联合</a></li>
+        <li><a href="#24-联合里加派生属性">2.4 联合里加派生属性</a></li>
+        <li><a href="#25-自定义联合避免装箱">2.5 自定义联合：避免装箱</a></li>
+        <li><a href="#26-什么时候别用联合">2.6 什么时候别用联合</a></li>
+      </ol>
+    </li>
+    <li><a href="#三封闭层次结构">三、封闭层次结构</a>
+      <ol>
+        <li><a href="#31-让编译器知道所有子类">3.1 让编译器知道&quot;所有子类&rdquo;</a></li>
+        <li><a href="#32-穷尽的状态处理">3.2 穷尽的状态处理</a></li>
+        <li><a href="#33-封闭不是传递的">3.3 封闭不是传递的</a></li>
+        <li><a href="#34-和联合类型怎么选">3.4 和联合类型怎么选</a></li>
+      </ol>
+    </li>
+    <li><a href="#四带标签的-break-和-continue">四、带标签的 break 和 continue</a>
+      <ol>
+        <li><a href="#41-语法">4.1 语法</a></li>
+        <li><a href="#42-多相机扫描">4.2 多相机扫描</a></li>
+        <li><a href="#43-注意事项">4.3 注意事项</a></li>
+      </ol>
+    </li>
+    <li><a href="#五旧运行时上的非虚拟静态接口成员">五、旧运行时上的非虚拟静态接口成员</a>
+      <ol>
+        <li><a href="#51-接口里放静态工具方法">5.1 接口里放静态工具方法</a></li>
+        <li><a href="#52-和-static-abstract-的区别">5.2 和 <code>static abstract</code> 的区别</a></li>
+        <li><a href="#53-适用场景">5.3 适用场景</a></li>
+      </ol>
+    </li>
+    <li><a href="#六组合示例一条检测流程">六、组合示例：一条检测流程</a></li>
+    <li><a href="#七运行时与版本要求">七、运行时与版本要求</a></li>
+    <li><a href="#八采用建议">八、采用建议</a></li>
+  </ol>
+</nav>
+        </div>
+    </section>
+
+            
+        
+    </aside>
+
+
+            <main class="main full-width">
+    <article class="has-image main-article">
+    <header class="article-header">
+        <div class="article-image">
+            <a href="/p/csharp15_new_features/">
+                
+                    <img src="https://www.notion.so/images/page-cover/met_camille_pissarro_1896.jpg" loading="lazy" alt="Featured image of post C# 15 新特性实战：集合表达式参数、联合类型、封闭层次结构" />
+                
+            </a>
+        </div>
+    
+
+    <div class="article-details">
+    
+    <header class="article-category">
+        
+            <a href="/categories/csharp/" >
+                Csharp
+            </a>
+        
+    </header>
+    
+
+    <div class="article-title-wrapper">
+        <h2 class="article-title">
+            <a href="/p/csharp15_new_features/">C# 15 新特性实战：集合表达式参数、联合类型、封闭层次结构</a>
+        </h2>
+    
+        
+        <h3 class="article-subtitle">
+            C# 15 带来了集合表达式参数、联合类型、封闭层次结构、带标签的 break/continue，以及旧运行时上的非虚拟静态接口成员。本文用视觉检测流程的状态机、结果模型和多相机扫描逐一演示，并说明各自的边界与运行时要求。
+        </h3>
+        
+    </div>
+
+    
+    
+    
+    
+    <footer class="article-time">
+        
+            <div>
+                <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-calendar-time" width="56" height="56" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <path d="M11.795 21h-6.795a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v4" />
+  <circle cx="18" cy="18" r="4" />
+  <path d="M15 3v4" />
+  <path d="M7 3v4" />
+  <path d="M3 11h16" />
+  <path d="M18 16.496v1.504l1 1" />
+</svg>
+                <time class="article-time--published">Dec 07, 2026</time>
+            </div>
+        
+
+        
+            <div>
+                <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-clock" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <circle cx="12" cy="12" r="9" />
+  <polyline points="12 7 12 12 15 15" />
+</svg>
+
+
+
+                <time class="article-time--reading">
+                    12 minute read
+                </time>
+            </div>
+        
+        
+        <div id="viewCount">
+            <?xml version="1.0" standalone="no"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg t="1748504941001" class="icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="2652" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256"><path d="M512 256c-163.8 0-291.4 97.6-448 256 134.8 135.4 248 256 448 256 199.8 0 346.8-152.8 448-253.2C856.4 397.2 709.6 256 512 256zM512 694.6c-98.8 0-179.2-82-179.2-182.6 0-100.8 80.4-182.6 179.2-182.6s179.2 82 179.2 182.6C691.2 612.8 610.8 694.6 512 694.6z" p-id="2653"></path><path d="M512 448c0-15.8 5.8-30.2 15.2-41.4-5-0.8-10-1.2-15.2-1.2-57.6 0-104.6 47.8-104.6 106.6 0 58.8 47 106.6 104.6 106.6s104.6-47.8 104.6-106.6c0-4.6-0.4-9.2-0.8-13.8-11 8.6-24.6 13.8-39.6 13.8C540.6 512 512 483.4 512 448z" p-id="2654"></path></svg>
+            <time class="article-time--reading">
+                
+                <span id="vercount_value_page_pv">loading... </span>次
+            </time>
+        </div>
+    </footer>
+    
+
+    
+</div>
+
+</header>
+
+    <section class="article-content">
+    
+    
+    <p>C# 15 的几个特性单看都不算&quot;语法糖&quot;，它们分别解决工控上位机里很具体的问题：</p>
+<ul>
+<li>集合表达式参数：构造 <code>List</code> / <code>HashSet</code> 时直接指定容量和比较器，少一次复制、少一个临时变量。</li>
+<li>联合类型：一个结果只能是&quot;成功 / 不良 / 故障&quot;之一，<code>switch</code> 漏分支直接编译告警。</li>
+<li>封闭层次结构：工位状态机只有固定几种状态，编译器能验证分支完备性。</li>
+<li>带标签的 <code>break</code> / <code>continue</code>：多相机、多工位嵌套扫描时，不用布尔标志或 <code>goto</code>。</li>
+<li>旧运行时上的非虚拟静态接口成员：接口可以带静态工具方法，且不要求运行时支持默认接口实现。</li>
+</ul>
+<p>下面按特性逐个展开，最后给一个组合示例。</p>
+<h2 id="一集合表达式参数">一、集合表达式参数
+</h2><h3 id="11-基本语法">1.1 基本语法
+</h3><p>C# 12 的集合表达式已经能写 <code>[1, 2, 3]</code>，但没法把&quot;容量&quot;&ldquo;比较器&quot;这类构造参数带进去。C# 15 增加了 <code>with(...)</code> 元素，它必须是集合表达式的<strong>第一个元素</strong>：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span><span class="lnt">6
+</span><span class="lnt">7
+</span><span class="lnt">8
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kt">string</span><span class="p">[]</span> <span class="n">values</span> <span class="p">=</span> <span class="p">[</span><span class="s">&#34;one&#34;</span><span class="p">,</span> <span class="s">&#34;two&#34;</span><span class="p">,</span> <span class="s">&#34;three&#34;</span><span class="p">];</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1">// 指定 List&lt;T&gt; 的初始容量，避免扩容</span>
+</span></span><span class="line"><span class="cl"><span class="n">List</span><span class="p">&lt;</span><span class="kt">string</span><span class="p">&gt;</span> <span class="n">names</span> <span class="p">=</span> <span class="p">[</span><span class="n">with</span><span class="p">(</span><span class="n">capacity</span><span class="p">:</span> <span class="n">values</span><span class="p">.</span><span class="n">Length</span> <span class="p">*</span> <span class="m">2</span><span class="p">),</span> <span class="p">..</span> <span class="n">values</span><span class="p">];</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1">// 指定 HashSet&lt;T&gt; 的比较器</span>
+</span></span><span class="line"><span class="cl"><span class="n">HashSet</span><span class="p">&lt;</span><span class="kt">string</span><span class="p">&gt;</span> <span class="k">set</span> <span class="p">=</span> <span class="p">[</span><span class="n">with</span><span class="p">(</span><span class="n">StringComparer</span><span class="p">.</span><span class="n">OrdinalIgnoreCase</span><span class="p">),</span> <span class="s">&#34;Hello&#34;</span><span class="p">,</span> <span class="s">&#34;HELLO&#34;</span><span class="p">,</span> <span class="s">&#34;hello&#34;</span><span class="p">];</span>
+</span></span><span class="line"><span class="cl"><span class="c1">// 三个字符串按忽略大小写相等，最终只有一个元素</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p><code>with(...)</code> 里的参数会参与目标类型构造函数（或集合生成器方法）的重载解析。注意：<strong>它不参与外层方法的重载解析</strong>，也不参与泛型类型推断。</p>
+<h3 id="12-工控场景一次装夹多个-roi">1.2 工控场景：一次装夹多个 ROI
+</h3><p>视觉配方里经常有几十上百个 ROI，初始化时按数量预分配容量很划算：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">sealed</span> <span class="k">class</span> <span class="nc">InspectionRecipe</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="n">required</span> <span class="n">IReadOnlyList</span><span class="p">&lt;</span><span class="n">Roi</span><span class="p">&gt;</span> <span class="n">Rois</span> <span class="p">{</span> <span class="k">get</span><span class="p">;</span> <span class="k">init</span><span class="p">;</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// 按配方生成搜索区域列表。作用：用已知数量预分配，避免批量添加时反复扩容。</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;/summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="n">List</span><span class="p">&lt;</span><span class="n">Roi</span><span class="p">&gt;</span> <span class="n">BuildSearchRegions</span><span class="p">()</span> <span class="p">=&gt;</span>
+</span></span><span class="line"><span class="cl"><span class="na">        [with(capacity: Rois.Count), .. Rois]</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>如果还要按 ROI 名称去重，并且名称来自不同来源、大小写不一致，可以顺便把比较器带上：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span><span class="lnt">6
+</span><span class="lnt">7
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="n">HashSet</span><span class="p">&lt;</span><span class="kt">string</span><span class="p">&gt;</span> <span class="n">roiNames</span> <span class="p">=</span>
+</span></span><span class="line"><span class="cl"><span class="na">    [with(StringComparer.OrdinalIgnoreCase), .. recipe.Rois.Select(r =&gt; r.Name)]</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="k">if</span> <span class="p">(!</span><span class="n">roiNames</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span><span class="s">&#34;locator&#34;</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="c1">// 已存在同名 ROI（忽略大小写）</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><h3 id="13-目标类型有必填构造参数">1.3 目标类型有必填构造参数
+</h3><p>集合表达式参数不只能传 <code>capacity</code>，也能传目标类型自己的构造参数。比如给一组 ROI 带上配方名：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">sealed</span> <span class="k">class</span> <span class="nc">NamedRoiSet</span><span class="p">(</span><span class="kt">string</span> <span class="n">recipeName</span><span class="p">)</span> <span class="p">:</span> <span class="n">List</span><span class="p">&lt;</span><span class="n">Roi</span><span class="p">&gt;</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kt">string</span> <span class="n">RecipeName</span> <span class="p">{</span> <span class="k">get</span><span class="p">;</span> <span class="p">}</span> <span class="p">=</span> <span class="n">recipeName</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="n">NamedRoiSet</span> <span class="k">set</span> <span class="p">=</span> <span class="p">[</span><span class="n">with</span><span class="p">(</span><span class="s">&#34;BGA-01&#34;</span><span class="p">),</span> <span class="n">roi1</span><span class="p">,</span> <span class="n">roi2</span><span class="p">,</span> <span class="n">roi3</span><span class="p">];</span>
+</span></span><span class="line"><span class="cl"><span class="n">Console</span><span class="p">.</span><span class="n">WriteLine</span><span class="p">(</span><span class="s">$&#34;{set.RecipeName}: {set.Count} 个 ROI&#34;</span><span class="p">);</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>如果目标类型没有可访问的无参构造函数，<code>with(...)</code> 就是必需的，否则集合表达式无法构造它。</p>
+<h3 id="14-集合生成器参数">1.4 集合生成器参数
+</h3><p>带 <code>[CollectionBuilder]</code> 的自定义集合，<code>Create</code> 方法可以在 <code>ReadOnlySpan&lt;T&gt;</code> 之前增加参数：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span><span class="lnt">6
+</span><span class="lnt">7
+</span><span class="lnt">8
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">internal</span> <span class="kd">static</span> <span class="k">class</span> <span class="nc">RoiSetBuilder</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">internal</span> <span class="kd">static</span> <span class="n">RoiSet</span> <span class="n">Create</span><span class="p">(</span><span class="n">ReadOnlySpan</span><span class="p">&lt;</span><span class="n">Roi</span><span class="p">&gt;</span> <span class="n">items</span><span class="p">)</span> <span class="p">=&gt;</span>
+</span></span><span class="line"><span class="cl">        <span class="k">new</span><span class="p">(</span><span class="n">items</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">internal</span> <span class="kd">static</span> <span class="n">RoiSet</span> <span class="n">Create</span><span class="p">(</span><span class="n">IEqualityComparer</span><span class="p">&lt;</span><span class="n">Roi</span><span class="p">&gt;</span> <span class="n">comparer</span><span class="p">,</span> <span class="n">ReadOnlySpan</span><span class="p">&lt;</span><span class="n">Roi</span><span class="p">&gt;</span> <span class="n">items</span><span class="p">)</span> <span class="p">=&gt;</span>
+</span></span><span class="line"><span class="cl">        <span class="k">new</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="n">comparer</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="n">RoiSet</span> <span class="k">set</span> <span class="p">=</span> <span class="p">[</span><span class="n">with</span><span class="p">(</span><span class="n">RoiComparer</span><span class="p">.</span><span class="n">ById</span><span class="p">),</span> <span class="n">roi1</span><span class="p">,</span> <span class="n">roi2</span><span class="p">,</span> <span class="n">roi1</span><span class="p">];</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p><code>ReadOnlySpan&lt;T&gt;</code> 始终是最后一个参数，前面的参数由 <code>with(...)</code> 提供。</p>
+<h3 id="15-限制清单">1.5 限制清单
+</h3><div class="table-wrapper"><table>
+  <thead>
+      <tr>
+          <th>限制</th>
+          <th>说明</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>位置</td>
+          <td>必须是集合表达式的第一个元素，且只能有一个</td>
+      </tr>
+      <tr>
+          <td>参数类型</td>
+          <td>不能是 <code>dynamic</code></td>
+      </tr>
+      <tr>
+          <td>目标类型</td>
+          <td>数组、<code>Span&lt;T&gt;</code>、<code>ReadOnlySpan&lt;T&gt;</code> 不支持</td>
+      </tr>
+      <tr>
+          <td>重载解析</td>
+          <td><code>with</code> 参数不参与外层重载解析，也不参与泛型推断</td>
+      </tr>
+      <tr>
+          <td>接口目标</td>
+          <td><code>IEnumerable&lt;T&gt;</code> 等只接受空 <code>with()</code>；<code>IList&lt;T&gt;</code> / <code>ICollection&lt;T&gt;</code> 接受 <code>(int capacity)</code></td>
+      </tr>
+      <tr>
+          <td>求值顺序</td>
+          <td>参数先于元素求值，整体从左到右各求值一次</td>
+      </tr>
+  </tbody>
+</table></div>
+<p>最后一条在工控里值得强调：不要依赖&quot;元素枚举&quot;和&quot;后续表达式&quot;之间的副作用顺序。比如 <code>.. GetFrames()</code> 只保证 <code>GetFrames()</code> 调用顺序，不保证枚举发生在下一个元素表达式之前。</p>
+<h2 id="二联合类型">二、联合类型
+</h2><h3 id="21-用-union-表达封闭的结果集">2.1 用 <code>union</code> 表达封闭的结果集
+</h3><p>检测结果通常只有三类：OK、NG、设备故障。过去要么用 <code>enum + 多个可空字段</code>，要么用抽象基类。C# 15 可以直接声明联合：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">public</span> <span class="k">readonly</span> <span class="k">record</span> <span class="nc">struct</span> <span class="n">Ok</span><span class="p">(</span><span class="n">Frame</span> <span class="n">Frame</span><span class="p">,</span> <span class="kt">double</span> <span class="n">Score</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="k">readonly</span> <span class="k">record</span> <span class="nc">struct</span> <span class="n">Ng</span><span class="p">(</span><span class="kt">string</span> <span class="n">Reason</span><span class="p">,</span> <span class="kt">double</span> <span class="n">Score</span><span class="p">,</span> <span class="n">Roi</span> <span class="n">Box</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="k">readonly</span> <span class="k">record</span> <span class="nc">struct</span> <span class="n">Fault</span><span class="p">(</span><span class="kt">string</span> <span class="n">Message</span><span class="p">,</span> <span class="n">Exception</span><span class="p">?</span> <span class="n">Exception</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="n">union</span> <span class="n">InspectResult</span><span class="p">(</span><span class="n">Ok</span><span class="p">,</span> <span class="n">Ng</span><span class="p">,</span> <span class="n">Fault</span><span class="p">);</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p><code>InspectResult</code> 的值只能是这三种之一，并且每种事例类型都有隐式转换：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="n">InspectResult</span> <span class="n">result</span> <span class="p">=</span> <span class="k">new</span> <span class="n">Ng</span><span class="p">(</span><span class="s">&#34;焊点缺失&#34;</span><span class="p">,</span> <span class="m">0.42</span><span class="p">,</span> <span class="n">box</span><span class="p">);</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p><code>union</code> 声明会编译成一个 <code>struct</code>，带 <code>[Union]</code> 特性和每个事例类型的构造函数，内容统一存成 <code>object?</code>。它是&quot;组合已有类型&rdquo;，不定义新的字段。</p>
+<h3 id="22-穷尽匹配">2.2 穷尽匹配
+</h3><div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span><span class="lnt">6
+</span><span class="lnt">7
+</span><span class="lnt">8
+</span><span class="lnt">9
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="cs">/// &lt;summary&gt;</span>
+</span></span><span class="line"><span class="cl"><span class="cs">/// 把检测结果转成可读文本。作用：UI 与日志共用同一套描述。</span>
+</span></span><span class="line"><span class="cl"><span class="cs">/// &lt;/summary&gt;</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">static</span> <span class="kt">string</span> <span class="n">Describe</span><span class="p">(</span><span class="n">InspectResult</span> <span class="n">result</span><span class="p">)</span> <span class="p">=&gt;</span> <span class="n">result</span> <span class="k">switch</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Ok</span> <span class="n">ok</span> <span class="p">=&gt;</span> <span class="s">$&#34;OK score={ok.Score:F2}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Ng</span> <span class="n">ng</span> <span class="p">=&gt;</span> <span class="s">$&#34;NG {ng.Reason} score={ng.Score:F2}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Fault</span> <span class="n">fault</span> <span class="p">=&gt;</span> <span class="s">$&#34;FAULT {fault.Message}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl"><span class="p">};</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>三个事例类型都覆盖后，<code>switch</code> 是穷尽的，不需要 <code>_</code> 兜底。以后新增一个事例类型，所有没处理它的 <code>switch</code> 都会收到编译告警，这正是工控流程最需要的&quot;改一处、编译器帮你找全所有漏改点&quot;。</p>
+<h3 id="23-空值与可空联合">2.3 空值与可空联合
+</h3><p>联合是结构体，<code>default</code> 的 <code>Value</code> 是 <code>null</code>。因此实际代码里通常要处理 <code>null</code>：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span><span class="lnt">6
+</span><span class="lnt">7
+</span><span class="lnt">8
+</span><span class="lnt">9
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="n">InspectResult</span><span class="p">?</span> <span class="n">maybe</span> <span class="p">=</span> <span class="n">cache</span><span class="p">.</span><span class="n">TryGet</span><span class="p">(</span><span class="n">frame</span><span class="p">.</span><span class="n">Index</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kt">string</span> <span class="n">text</span> <span class="p">=</span> <span class="n">maybe</span> <span class="k">switch</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Ok</span> <span class="n">ok</span> <span class="p">=&gt;</span> <span class="s">$&#34;OK {ok.Score:F2}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Ng</span> <span class="n">ng</span> <span class="p">=&gt;</span> <span class="s">$&#34;NG {ng.Reason}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Fault</span> <span class="n">fault</span> <span class="p">=&gt;</span> <span class="s">$&#34;FAULT {fault.Message}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="kc">null</span> <span class="p">=&gt;</span> <span class="s">&#34;无结果&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl"><span class="p">};</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>注意区分两种&quot;空&quot;：</p>
+<ul>
+<li><code>result is null</code>：测试联合的<strong>内容</strong>是否为 <code>null</code>。</li>
+<li><code>result is { }</code>：测试联合<strong>实例</strong>是否存在（对结构体联合永远为真）。</li>
+</ul>
+<p>如果事例类型本身可空，例如 <code>union NullablePet(Cat?, Dog)</code>，省略 <code>null</code> 分支会触发 CS8655 告警。不要用 <code>_</code> 去消除告警，<code>null</code> 分支能保留&quot;新增事例类型时继续告警&quot;的能力。</p>
+<h3 id="24-联合里加派生属性">2.4 联合里加派生属性
+</h3><p>联合声明可以带正文，但不能有实例字段、自动属性或类似字段的事件，也不能声明单参数公共构造函数（编译器要用它做联合转换）。需要派生值就用模式匹配。实际项目里只声明一次，下面把 2.1 的声明补全：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span><span class="lnt">21
+</span><span class="lnt">22
+</span><span class="lnt">23
+</span><span class="lnt">24
+</span><span class="lnt">25
+</span><span class="lnt">26
+</span><span class="lnt">27
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">public</span> <span class="n">union</span> <span class="n">InspectResult</span><span class="p">(</span><span class="n">Ok</span><span class="p">,</span> <span class="n">Ng</span><span class="p">,</span> <span class="n">Fault</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// 是否判定为通过。作用：汇总节点只关心结论。</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;/summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kt">bool</span> <span class="n">IsPass</span> <span class="p">=&gt;</span> <span class="k">this</span> <span class="k">is</span> <span class="n">Ok</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// 统一评分，故障记 0。作用：报表排序时不必区分事例类型。</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;/summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kt">double</span> <span class="n">Score</span> <span class="p">=&gt;</span> <span class="k">this</span> <span class="k">switch</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="n">Ok</span> <span class="n">ok</span> <span class="p">=&gt;</span> <span class="n">ok</span><span class="p">.</span><span class="n">Score</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">Ng</span> <span class="n">ng</span> <span class="p">=&gt;</span> <span class="n">ng</span><span class="p">.</span><span class="n">Score</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">Fault</span> <span class="p">=&gt;</span> <span class="m">0</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="p">};</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// 转成流程可消费的简短状态。作用：与状态机、报警系统对接。</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;/summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kt">string</span> <span class="n">Code</span> <span class="p">=&gt;</span> <span class="k">this</span> <span class="k">switch</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="n">Ok</span> <span class="p">=&gt;</span> <span class="s">&#34;PASS&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">Ng</span> <span class="p">=&gt;</span> <span class="s">&#34;NG&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">Fault</span> <span class="p">=&gt;</span> <span class="s">&#34;ERROR&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="p">};</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>构造函数如果需要自定义，必须通过 <code>this(...)</code> 委托给编译器生成的构造函数。</p>
+<h3 id="25-自定义联合避免装箱">2.5 自定义联合：避免装箱
+</h3><p>默认联合把值类型事例装箱存进 <code>object?</code>。如果每个检测结果都携带坐标、分数等结构体，高频产线每秒几千帧时，这个装箱开销不能忽略。可以手写联合类型，用 <code>[Union]</code> + <code>TryGetValue</code> 做非装箱访问：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span><span class="lnt">21
+</span><span class="lnt">22
+</span><span class="lnt">23
+</span><span class="lnt">24
+</span><span class="lnt">25
+</span><span class="lnt">26
+</span><span class="lnt">27
+</span><span class="lnt">28
+</span><span class="lnt">29
+</span><span class="lnt">30
+</span><span class="lnt">31
+</span><span class="lnt">32
+</span><span class="lnt">33
+</span><span class="lnt">34
+</span><span class="lnt">35
+</span><span class="lnt">36
+</span><span class="lnt">37
+</span><span class="lnt">38
+</span><span class="lnt">39
+</span><span class="lnt">40
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="na">[System.Runtime.CompilerServices.Union]</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="k">struct</span> <span class="nc">MeasureResult</span> <span class="p">:</span> <span class="n">System</span><span class="p">.</span><span class="n">Runtime</span><span class="p">.</span><span class="n">CompilerServices</span><span class="p">.</span><span class="n">IUnion</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="k">readonly</span> <span class="kt">double</span> <span class="n">_value</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="k">readonly</span> <span class="kt">string?</span> <span class="n">_error</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="k">readonly</span> <span class="kt">byte</span> <span class="n">_tag</span><span class="p">;</span> <span class="c1">// 0 = 无值, 1 = 数值, 2 = 错误</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="n">MeasureResult</span><span class="p">(</span><span class="kt">double</span> <span class="k">value</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="n">_value</span> <span class="p">=</span> <span class="k">value</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">        <span class="n">_tag</span> <span class="p">=</span> <span class="m">1</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="n">MeasureResult</span><span class="p">(</span><span class="kt">string</span> <span class="n">error</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="n">_error</span> <span class="p">=</span> <span class="n">error</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">        <span class="n">_tag</span> <span class="p">=</span> <span class="m">2</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kt">object?</span> <span class="n">Value</span> <span class="p">=&gt;</span> <span class="n">_tag</span> <span class="k">switch</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="m">1</span> <span class="p">=&gt;</span> <span class="n">_value</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="m">2</span> <span class="p">=&gt;</span> <span class="n">_error</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">_</span> <span class="p">=&gt;</span> <span class="kc">null</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="p">};</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kt">bool</span> <span class="n">HasValue</span> <span class="p">=&gt;</span> <span class="n">_tag</span> <span class="p">!=</span> <span class="m">0</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kt">bool</span> <span class="n">TryGetValue</span><span class="p">(</span><span class="k">out</span> <span class="kt">double</span> <span class="k">value</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="k">value</span> <span class="p">=</span> <span class="n">_value</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="n">_tag</span> <span class="p">==</span> <span class="m">1</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kt">bool</span> <span class="n">TryGetValue</span><span class="p">(</span><span class="k">out</span> <span class="kt">string</span> <span class="k">value</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="k">value</span> <span class="p">=</span> <span class="n">_error</span> <span class="p">??</span> <span class="kt">string</span><span class="p">.</span><span class="n">Empty</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="n">_tag</span> <span class="p">==</span> <span class="m">2</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>编译器在类型模式匹配时会优先调用 <code>TryGetValue</code>，避免拆箱；<code>null</code> 模式则用 <code>HasValue</code>。</p>
+<h3 id="26-什么时候别用联合">2.6 什么时候别用联合
+</h3><ul>
+<li>需要共享行为、继承、引用语义时，用抽象类或接口更自然。</li>
+<li>需要序列化到配方文件、数据库时，先确认序列化框架能否处理联合的 <code>Value</code> 结构。</li>
+<li>高频路径上先测量装箱分配，再决定用默认联合还是自定义联合。</li>
+</ul>
+<p>联合适合&quot;结果 / 错误&quot;、&ldquo;消息 / 命令&quot;这类<strong>封闭且短期存在</strong>的值，不适合承载长期演进、字段很多的业务实体。</p>
+<h2 id="三封闭层次结构">三、封闭层次结构
+</h2><h3 id="31-让编译器知道所有子类">3.1 让编译器知道&quot;所有子类&rdquo;
+</h3><p>工位状态机是最典型的封闭集合：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span><span class="lnt">6
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">public</span> <span class="n">closed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">StationState</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">sealed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">Idle</span> <span class="p">:</span> <span class="n">StationState</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">sealed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">Running</span><span class="p">(</span><span class="kt">int</span> <span class="n">RecipeId</span><span class="p">,</span> <span class="kt">double</span> <span class="n">Progress</span><span class="p">)</span> <span class="p">:</span> <span class="n">StationState</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">sealed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">Faulted</span><span class="p">(</span><span class="kt">string</span> <span class="n">Code</span><span class="p">,</span> <span class="kt">string</span> <span class="n">Message</span><span class="p">)</span> <span class="p">:</span> <span class="n">StationState</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">sealed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">Completed</span><span class="p">(</span><span class="kt">long</span> <span class="n">TotalFrames</span><span class="p">)</span> <span class="p">:</span> <span class="n">StationState</span><span class="p">;</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p><code>closed</code> 表示：<strong>只能在其声明程序集内派生</strong>，因此编译器固定了所有直接后代。<code>closed</code> 类是隐式 <code>abstract</code> 的，不能和 <code>sealed</code>、<code>static</code>、显式 <code>abstract</code> 一起用。</p>
+<h3 id="32-穷尽的状态处理">3.2 穷尽的状态处理
+</h3><div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="cs">/// &lt;summary&gt;</span>
+</span></span><span class="line"><span class="cl"><span class="cs">/// 生成状态栏文本。作用：新增状态时强制所有展示逻辑同步更新。</span>
+</span></span><span class="line"><span class="cl"><span class="cs">/// &lt;/summary&gt;</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">static</span> <span class="kt">string</span> <span class="n">Describe</span><span class="p">(</span><span class="n">StationState</span> <span class="n">state</span><span class="p">)</span> <span class="p">=&gt;</span> <span class="n">state</span> <span class="k">switch</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Idle</span> <span class="p">=&gt;</span> <span class="s">&#34;空闲&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Running</span><span class="p">(</span><span class="kt">var</span> <span class="n">recipeId</span><span class="p">,</span> <span class="kt">var</span> <span class="n">progress</span><span class="p">)</span> <span class="p">=&gt;</span> <span class="s">$&#34;运行中 配方={recipeId} 进度={progress:P0}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Faulted</span><span class="p">(</span><span class="kt">var</span> <span class="n">code</span><span class="p">,</span> <span class="kt">var</span> <span class="n">message</span><span class="p">)</span> <span class="p">=&gt;</span> <span class="s">$&#34;故障 {code}: {message}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">Completed</span><span class="p">(</span><span class="kt">var</span> <span class="n">frames</span><span class="p">)</span> <span class="p">=&gt;</span> <span class="s">$&#34;完成 累计={frames} 帧&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl"><span class="p">};</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>这里没有 <code>default</code>，编译器也不会告警，因为四个直接后代都覆盖了。新增 <code>Paused</code> 状态时，这个 <code>switch</code> 立刻出现告警。</p>
+<h3 id="33-封闭不是传递的">3.3 封闭不是传递的
+</h3><p><code>closed</code> 只约束<strong>直接后代</strong>，派生关系不会自动向下传递：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">public</span> <span class="n">closed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">StationState</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">Running</span><span class="p">(</span><span class="kt">int</span> <span class="n">RecipeId</span><span class="p">,</span> <span class="kt">double</span> <span class="n">Progress</span><span class="p">)</span> <span class="p">:</span> <span class="n">StationState</span><span class="p">;</span> <span class="c1">// 未封闭</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>此时 <code>Running</code> 仍然可以在其他程序集里被继续派生。如果上层 <code>switch</code> 只想区分&quot;运行中&quot;而不关心具体子类，这没问题；如果要求整棵子树都封闭，就需要把中间层也标成 <code>closed</code>：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">public</span> <span class="n">closed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">Running</span><span class="p">(</span><span class="kt">int</span> <span class="n">RecipeId</span><span class="p">,</span> <span class="kt">double</span> <span class="n">Progress</span><span class="p">)</span> <span class="p">:</span> <span class="n">StationState</span><span class="p">;</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>这一点在插件化视觉框架里很重要：核心程序集封闭状态类型，插件程序集只能消费、不能扩展。若确实需要插件扩展，就不要用 <code>closed</code>，改用普通抽象类 + 明确的扩展点。</p>
+<h3 id="34-和联合类型怎么选">3.4 和联合类型怎么选
+</h3><div class="table-wrapper"><table>
+  <thead>
+      <tr>
+          <th>维度</th>
+          <th>联合类型</th>
+          <th>封闭层次结构</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>是否定义新类型</td>
+          <td>组合已有类型</td>
+          <td>定义继承树</td>
+      </tr>
+      <tr>
+          <td>能否共享成员</td>
+          <td>通过模式匹配或扩展成员</td>
+          <td>可以在基类/中间类上定义</td>
+      </tr>
+      <tr>
+          <td>是否支持字段与行为</td>
+          <td>不能有实例字段</td>
+          <td>可以</td>
+      </tr>
+      <tr>
+          <td>穷尽检查</td>
+          <td>对事例类型</td>
+          <td>对直接后代</td>
+      </tr>
+      <tr>
+          <td>典型场景</td>
+          <td>结果、错误、命令</td>
+          <td>状态机、流程节点类型</td>
+      </tr>
+  </tbody>
+</table></div>
+<p>简单判断：<strong>只是&quot;几种值之一&quot;用联合；需要共享状态和行为用封闭层次结构。</strong></p>
+<h2 id="四带标签的-break-和-continue">四、带标签的 break 和 continue
+</h2><h3 id="41-语法">4.1 语法
+</h3><p>把标签直接放在循环或 <code>switch</code> 上：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="n">outer</span><span class="p">:</span> <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">row</span> <span class="p">=</span> <span class="m">0</span><span class="p">;</span> <span class="n">row</span> <span class="p">&lt;</span> <span class="n">grid</span><span class="p">.</span><span class="n">Height</span><span class="p">;</span> <span class="n">row</span><span class="p">++)</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">column</span> <span class="p">=</span> <span class="m">0</span><span class="p">;</span> <span class="n">column</span> <span class="p">&lt;</span> <span class="n">grid</span><span class="p">.</span><span class="n">Width</span><span class="p">;</span> <span class="n">column</span><span class="p">++)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="k">if</span> <span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="n">column</span><span class="p">].</span><span class="n">IsBlocked</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="k">continue</span> <span class="n">outer</span><span class="p">;</span> <span class="c1">// 跳过当前行剩余列</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="k">if</span> <span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="n">column</span><span class="p">].</span><span class="n">IsGoal</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="k">break</span> <span class="n">outer</span><span class="p">;</span> <span class="c1">// 直接结束整个双层循环</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><ul>
+<li><code>break label</code>：退出标签标识的循环或 <code>switch</code>。</li>
+<li><code>continue label</code>：进入标签标识的循环的下一次迭代。</li>
+<li>不写标签时，行为保持不变，仍然作用于最内层。</li>
+</ul>
+<h3 id="42-多相机扫描">4.2 多相机扫描
+</h3><p>产线里常见&quot;多相机轮流找目标，找到就停&quot;的逻辑。过去要么用布尔标志，要么用 <code>goto</code>：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span><span class="lnt">21
+</span><span class="lnt">22
+</span><span class="lnt">23
+</span><span class="lnt">24
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="n">Pose</span><span class="p">?</span> <span class="n">found</span> <span class="p">=</span> <span class="kc">null</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="n">cameraLoop</span><span class="p">:</span> <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">cameraIndex</span> <span class="p">=</span> <span class="m">0</span><span class="p">;</span> <span class="n">cameraIndex</span> <span class="p">&lt;</span> <span class="n">cameras</span><span class="p">.</span><span class="n">Count</span><span class="p">;</span> <span class="n">cameraIndex</span><span class="p">++)</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">attempt</span> <span class="p">=</span> <span class="m">0</span><span class="p">;</span> <span class="n">attempt</span> <span class="p">&lt;</span> <span class="m">3</span><span class="p">;</span> <span class="n">attempt</span><span class="p">++)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="kt">var</span> <span class="n">frame</span> <span class="p">=</span> <span class="n">cameras</span><span class="p">[</span><span class="n">cameraIndex</span><span class="p">].</span><span class="n">Grab</span><span class="p">();</span>
+</span></span><span class="line"><span class="cl">        <span class="k">if</span> <span class="p">(</span><span class="n">frame</span> <span class="k">is</span> <span class="kc">null</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="k">continue</span> <span class="n">cameraLoop</span><span class="p">;</span> <span class="c1">// 这台相机没图，换下一台</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="k">if</span> <span class="p">(</span><span class="n">locator</span><span class="p">.</span><span class="n">TryLocate</span><span class="p">(</span><span class="n">recipe</span><span class="p">.</span><span class="n">Template</span><span class="p">,</span> <span class="n">frame</span><span class="p">,</span> <span class="k">out</span> <span class="kt">var</span> <span class="n">pose</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl">        <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="n">found</span> <span class="p">=</span> <span class="n">pose</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">            <span class="k">break</span> <span class="n">cameraLoop</span><span class="p">;</span> <span class="c1">// 已找到，不再尝试后续相机</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="k">if</span> <span class="p">(</span><span class="n">found</span> <span class="k">is</span> <span class="kc">null</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="k">throw</span> <span class="k">new</span> <span class="n">InvalidOperationException</span><span class="p">(</span><span class="s">&#34;所有相机均未定位到目标。&#34;</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>控制流目标写在跳转语句上，读代码时不需要回头看标志位是在哪一层被置位的。IDE0410 规则还能识别可被标签跳转替换的布尔标志和 <code>goto</code> 模式，适合老代码清理。</p>
+<h3 id="43-注意事项">4.3 注意事项
+</h3><ul>
+<li>标签只能标在循环或 <code>switch</code> 语句上，不能标在普通块、<code>if</code> 或方法上。</li>
+<li><code>continue</code> 只能指向循环，不能指向 <code>switch</code>。</li>
+<li>标签名不要和局部变量重名，命名建议表达业务含义（<code>cameraLoop</code>、<code>rowScan</code>），不要用 <code>l1</code>、<code>l2</code>。</li>
+<li>标签跳转只适合&quot;提前退出&quot;这种简单场景，复杂的多层退出仍然建议提炼方法 + 早返回。</li>
+</ul>
+<h2 id="五旧运行时上的非虚拟静态接口成员">五、旧运行时上的非虚拟静态接口成员
+</h2><h3 id="51-接口里放静态工具方法">5.1 接口里放静态工具方法
+</h3><p>C# 8 的默认接口实现、C# 11 的 <code>static abstract</code> 都需要运行时支持，<code>net48</code> 这类旧运行时用不了。C# 15 允许接口声明<strong>非虚拟的静态成员</strong>并提供实现，这类成员不需要运行时支持：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">public</span> <span class="k">interface</span> <span class="nc">IPixelScale</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// 像素转毫米。作用：把标定换算收敛到接口上，避免到处复制公式。</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;/summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kd">static</span> <span class="kt">double</span> <span class="n">ToMillimeter</span><span class="p">(</span><span class="kt">double</span> <span class="n">pixels</span><span class="p">,</span> <span class="kt">double</span> <span class="n">millimeterPerPixel</span><span class="p">)</span> <span class="p">=&gt;</span>
+</span></span><span class="line"><span class="cl">        <span class="n">pixels</span> <span class="p">*</span> <span class="n">millimeterPerPixel</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// 毫米转像素。作用：配方尺寸换算与反向校验。</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;/summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kd">static</span> <span class="kt">double</span> <span class="n">ToPixel</span><span class="p">(</span><span class="kt">double</span> <span class="n">millimeters</span><span class="p">,</span> <span class="kt">double</span> <span class="n">millimeterPerPixel</span><span class="p">)</span> <span class="p">=&gt;</span>
+</span></span><span class="line"><span class="cl">        <span class="n">millimeters</span> <span class="p">/</span> <span class="n">millimeterPerPixel</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>调用时直接写在接口类型上：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kt">double</span> <span class="n">widthMm</span> <span class="p">=</span> <span class="n">IPixelScale</span><span class="p">.</span><span class="n">ToMillimeter</span><span class="p">(</span><span class="m">640</span><span class="p">,</span> <span class="n">calibration</span><span class="p">.</span><span class="n">MillimeterPerPixel</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl"><span class="kt">double</span> <span class="n">widthPx</span> <span class="p">=</span> <span class="n">IPixelScale</span><span class="p">.</span><span class="n">ToPixel</span><span class="p">(</span><span class="m">120.5</span><span class="p">,</span> <span class="n">calibration</span><span class="p">.</span><span class="n">MillimeterPerPixel</span><span class="p">);</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><h3 id="52-和-static-abstract-的区别">5.2 和 <code>static abstract</code> 的区别
+</h3><div class="table-wrapper"><table>
+  <thead>
+      <tr>
+          <th>成员形式</th>
+          <th>需要运行时支持</th>
+          <th>能否通过类型参数调用</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>非虚拟 <code>static</code> 方法（带实现）</td>
+          <td>否</td>
+          <td>否</td>
+      </tr>
+      <tr>
+          <td><code>static abstract</code> / <code>static virtual</code></td>
+          <td>是</td>
+          <td>是</td>
+      </tr>
+      <tr>
+          <td>实例默认实现</td>
+          <td>是</td>
+          <td>不适用</td>
+      </tr>
+      <tr>
+          <td><code>protected</code> 接口成员</td>
+          <td>是</td>
+          <td>不适用</td>
+      </tr>
+  </tbody>
+</table></div>
+<p>也就是说，下面这种&quot;通过泛型参数调用静态成员&quot;的写法仍然需要运行时支持：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span><span class="lnt">6
+</span><span class="lnt">7
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">public</span> <span class="k">interface</span> <span class="nc">IStaticPixelScale</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">static</span> <span class="kd">abstract</span> <span class="kt">double</span> <span class="n">ToMillimeter</span><span class="p">(</span><span class="kt">double</span> <span class="n">pixels</span><span class="p">,</span> <span class="kt">double</span> <span class="n">millimeterPerPixel</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">static</span> <span class="kt">double</span> <span class="n">Convert</span><span class="p">&lt;</span><span class="n">TScale</span><span class="p">&gt;(</span><span class="kt">double</span> <span class="k">value</span><span class="p">)</span> <span class="k">where</span> <span class="n">TScale</span> <span class="p">:</span> <span class="n">IStaticPixelScale</span> <span class="p">=&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="n">TScale</span><span class="p">.</span><span class="n">ToMillimeter</span><span class="p">(</span><span class="k">value</span><span class="p">,</span> <span class="m">0.02</span><span class="p">);</span> <span class="c1">// 需要 static abstract 与运行时支持</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>如果目标是旧运行时，静态接口成员只能当&quot;带命名空间的工具方法&quot;用：调用点必须是具体接口类型，例如 <code>IPixelScale.ToMillimeter(...)</code>，不能走泛型约束。</p>
+<h3 id="53-适用场景">5.3 适用场景
+</h3><ul>
+<li>单位换算、坐标变换、常量表等纯函数。</li>
+<li>希望工具方法与接口定义放在一起，避免多一个 <code>XxxHelper</code> 类。</li>
+<li>目标框架仍是 <code>net48</code>，但想逐步采用新语法。</li>
+</ul>
+<p>不适合放需要配置、缓存、日志、连接状态的逻辑。接口静态成员没有实例，也没有依赖注入容器托管，复杂逻辑还是放到服务类里。</p>
+<h2 id="六组合示例一条检测流程">六、组合示例：一条检测流程
+</h2><p>把几个特性放在一起，写一个简化但完整的流程节点：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span><span class="lnt">21
+</span><span class="lnt">22
+</span><span class="lnt">23
+</span><span class="lnt">24
+</span><span class="lnt">25
+</span><span class="lnt">26
+</span><span class="lnt">27
+</span><span class="lnt">28
+</span><span class="lnt">29
+</span><span class="lnt">30
+</span><span class="lnt">31
+</span><span class="lnt">32
+</span><span class="lnt">33
+</span><span class="lnt">34
+</span><span class="lnt">35
+</span><span class="lnt">36
+</span><span class="lnt">37
+</span><span class="lnt">38
+</span><span class="lnt">39
+</span><span class="lnt">40
+</span><span class="lnt">41
+</span><span class="lnt">42
+</span><span class="lnt">43
+</span><span class="lnt">44
+</span><span class="lnt">45
+</span><span class="lnt">46
+</span><span class="lnt">47
+</span><span class="lnt">48
+</span><span class="lnt">49
+</span><span class="lnt">50
+</span><span class="lnt">51
+</span><span class="lnt">52
+</span><span class="lnt">53
+</span><span class="lnt">54
+</span><span class="lnt">55
+</span><span class="lnt">56
+</span><span class="lnt">57
+</span><span class="lnt">58
+</span><span class="lnt">59
+</span><span class="lnt">60
+</span><span class="lnt">61
+</span><span class="lnt">62
+</span><span class="lnt">63
+</span><span class="lnt">64
+</span><span class="lnt">65
+</span><span class="lnt">66
+</span><span class="lnt">67
+</span><span class="lnt">68
+</span><span class="lnt">69
+</span><span class="lnt">70
+</span><span class="lnt">71
+</span><span class="lnt">72
+</span><span class="lnt">73
+</span><span class="lnt">74
+</span><span class="lnt">75
+</span><span class="lnt">76
+</span><span class="lnt">77
+</span><span class="lnt">78
+</span><span class="lnt">79
+</span><span class="lnt">80
+</span><span class="lnt">81
+</span><span class="lnt">82
+</span><span class="lnt">83
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-csharp" data-lang="csharp"><span class="line"><span class="cl"><span class="kd">public</span> <span class="n">closed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">NodeState</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">sealed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">Waiting</span> <span class="p">:</span> <span class="n">NodeState</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">sealed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">Executing</span><span class="p">(</span><span class="kt">int</span> <span class="n">FrameIndex</span><span class="p">)</span> <span class="p">:</span> <span class="n">NodeState</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">sealed</span> <span class="k">record</span> <span class="nc">class</span> <span class="n">Finished</span><span class="p">(</span><span class="n">InspectResult</span> <span class="n">Result</span><span class="p">)</span> <span class="p">:</span> <span class="n">NodeState</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1">// InspectResult、Ok、Ng、Fault 的定义见前文</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="k">interface</span> <span class="nc">IRecipeUnits</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kd">static</span> <span class="kt">double</span> <span class="n">PixelsToMillimeters</span><span class="p">(</span><span class="kt">double</span> <span class="n">pixels</span><span class="p">,</span> <span class="kt">double</span> <span class="n">mmPerPixel</span><span class="p">)</span> <span class="p">=&gt;</span>
+</span></span><span class="line"><span class="cl">        <span class="n">pixels</span> <span class="p">*</span> <span class="n">mmPerPixel</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">public</span> <span class="kd">sealed</span> <span class="k">class</span> <span class="nc">InspectionFlow</span>
+</span></span><span class="line"><span class="cl"><span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="k">readonly</span> <span class="n">IReadOnlyList</span><span class="p">&lt;</span><span class="n">ICamera</span><span class="p">&gt;</span> <span class="n">_cameras</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="k">readonly</span> <span class="n">ITemplateLocator</span> <span class="n">_locator</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="k">readonly</span> <span class="kt">double</span> <span class="n">_mmPerPixel</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="n">InspectionFlow</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">        <span class="n">IReadOnlyList</span><span class="p">&lt;</span><span class="n">ICamera</span><span class="p">&gt;</span> <span class="n">cameras</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">ITemplateLocator</span> <span class="n">locator</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="kt">double</span> <span class="n">mmPerPixel</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="n">_cameras</span> <span class="p">=</span> <span class="n">cameras</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">        <span class="n">_locator</span> <span class="p">=</span> <span class="n">locator</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">        <span class="n">_mmPerPixel</span> <span class="p">=</span> <span class="n">mmPerPixel</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// 执行一次多相机检测。作用：演示集合表达式参数、标签跳转、联合结果与封闭状态的组合。</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;/summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="n">NodeState</span> <span class="n">Run</span><span class="p">()</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="n">List</span><span class="p">&lt;</span><span class="n">ICamera</span><span class="p">&gt;</span> <span class="n">pending</span> <span class="p">=</span> <span class="p">[</span><span class="n">with</span><span class="p">(</span><span class="n">capacity</span><span class="p">:</span> <span class="n">_cameras</span><span class="p">.</span><span class="n">Count</span><span class="p">),</span> <span class="p">..</span> <span class="n">_cameras</span><span class="p">];</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="n">Pose</span><span class="p">?</span> <span class="n">pose</span> <span class="p">=</span> <span class="kc">null</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">        <span class="n">cameraLoop</span><span class="p">:</span> <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">i</span> <span class="p">=</span> <span class="m">0</span><span class="p">;</span> <span class="n">i</span> <span class="p">&lt;</span> <span class="n">pending</span><span class="p">.</span><span class="n">Count</span><span class="p">;</span> <span class="n">i</span><span class="p">++)</span>
+</span></span><span class="line"><span class="cl">        <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="k">for</span> <span class="p">(</span><span class="kt">int</span> <span class="n">attempt</span> <span class="p">=</span> <span class="m">0</span><span class="p">;</span> <span class="n">attempt</span> <span class="p">&lt;</span> <span class="m">3</span><span class="p">;</span> <span class="n">attempt</span><span class="p">++)</span>
+</span></span><span class="line"><span class="cl">            <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                <span class="kt">var</span> <span class="n">frame</span> <span class="p">=</span> <span class="n">pending</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">Grab</span><span class="p">();</span>
+</span></span><span class="line"><span class="cl">                <span class="k">if</span> <span class="p">(</span><span class="n">frame</span> <span class="k">is</span> <span class="kc">null</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">                <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                    <span class="k">continue</span> <span class="n">cameraLoop</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">                <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">                <span class="k">if</span> <span class="p">(</span><span class="n">_locator</span><span class="p">.</span><span class="n">TryLocate</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="k">out</span> <span class="kt">var</span> <span class="n">found</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl">                <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                    <span class="n">pose</span> <span class="p">=</span> <span class="n">found</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">                    <span class="k">break</span> <span class="n">cameraLoop</span><span class="p">;</span>
+</span></span><span class="line"><span class="cl">                <span class="p">}</span>
+</span></span><span class="line"><span class="cl">            <span class="p">}</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="k">if</span> <span class="p">(</span><span class="n">pose</span> <span class="k">is</span> <span class="kc">null</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="k">return</span> <span class="k">new</span> <span class="n">Finished</span><span class="p">(</span><span class="k">new</span> <span class="n">Fault</span><span class="p">(</span><span class="s">&#34;定位失败&#34;</span><span class="p">,</span> <span class="kc">null</span><span class="p">));</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="kt">double</span> <span class="n">offsetMm</span> <span class="p">=</span> <span class="n">IRecipeUnits</span><span class="p">.</span><span class="n">PixelsToMillimeters</span><span class="p">(</span><span class="n">pose</span><span class="p">.</span><span class="n">Value</span><span class="p">.</span><span class="n">OffsetX</span><span class="p">,</span> <span class="n">_mmPerPixel</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl">        <span class="n">InspectResult</span> <span class="n">result</span> <span class="p">=</span> <span class="n">offsetMm</span> <span class="p">&lt;=</span> <span class="m">0.05</span>
+</span></span><span class="line"><span class="cl">            <span class="p">?</span> <span class="k">new</span> <span class="n">Ok</span><span class="p">(</span><span class="n">pose</span><span class="p">.</span><span class="n">Value</span><span class="p">.</span><span class="n">Frame</span><span class="p">,</span> <span class="n">pose</span><span class="p">.</span><span class="n">Value</span><span class="p">.</span><span class="n">Score</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="p">:</span> <span class="k">new</span> <span class="n">Ng</span><span class="p">(</span><span class="s">$&#34;偏移超差 {offsetMm:F3} mm&#34;</span><span class="p">,</span> <span class="n">pose</span><span class="p">.</span><span class="n">Value</span><span class="p">.</span><span class="n">Score</span><span class="p">,</span> <span class="n">pose</span><span class="p">.</span><span class="n">Value</span><span class="p">.</span><span class="n">Box</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="k">new</span> <span class="n">Finished</span><span class="p">(</span><span class="n">result</span><span class="p">);</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// 把状态转成可读文本。作用：UI、日志、报警共用。</span>
+</span></span><span class="line"><span class="cl">    <span class="cs">/// &lt;/summary&gt;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">public</span> <span class="kd">static</span> <span class="kt">string</span> <span class="n">Describe</span><span class="p">(</span><span class="n">NodeState</span> <span class="n">state</span><span class="p">)</span> <span class="p">=&gt;</span> <span class="n">state</span> <span class="k">switch</span>
+</span></span><span class="line"><span class="cl">    <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="n">Waiting</span> <span class="p">=&gt;</span> <span class="s">&#34;等待&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">Executing</span><span class="p">(</span><span class="kt">var</span> <span class="n">frame</span><span class="p">)</span> <span class="p">=&gt;</span> <span class="s">$&#34;执行中 帧={frame}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="n">Finished</span><span class="p">(</span><span class="kt">var</span> <span class="n">result</span><span class="p">)</span> <span class="p">=&gt;</span> <span class="n">result</span> <span class="k">switch</span>
+</span></span><span class="line"><span class="cl">        <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="n">Ok</span> <span class="n">ok</span> <span class="p">=&gt;</span> <span class="s">$&#34;通过 {ok.Score:F2}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">            <span class="n">Ng</span> <span class="n">ng</span> <span class="p">=&gt;</span> <span class="s">$&#34;不良 {ng.Reason}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">            <span class="n">Fault</span> <span class="n">fault</span> <span class="p">=&gt;</span> <span class="s">$&#34;故障 {fault.Message}&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="p">},</span>
+</span></span><span class="line"><span class="cl">    <span class="p">};</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>这段代码里：</p>
+<ul>
+<li><code>List&lt;ICamera&gt;</code> 用 <code>with(capacity: ...)</code> 预分配。</li>
+<li>多相机扫描用 <code>continue cameraLoop</code> / <code>break cameraLoop</code>，没有布尔标志。</li>
+<li><code>InspectResult</code> 保证结果只有三种，内层 <code>switch</code> 穷尽。</li>
+<li><code>NodeState</code> 是封闭层次，外层 <code>switch</code> 穷尽，新增状态会触发告警。</li>
+<li>像素换算放在接口静态成员上，<code>net48</code> 也能用。</li>
+</ul>
+<h2 id="七运行时与版本要求">七、运行时与版本要求
+</h2><div class="table-wrapper"><table>
+  <thead>
+      <tr>
+          <th>特性</th>
+          <th>语言版本</th>
+          <th>运行时依赖</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>集合表达式参数</td>
+          <td>C# 15</td>
+          <td>目标集合类型/构造函数存在即可</td>
+      </tr>
+      <tr>
+          <td>联合类型</td>
+          <td>C# 15</td>
+          <td>需要 .NET 11 的 <code>UnionAttribute</code> / <code>IUnion</code></td>
+      </tr>
+      <tr>
+          <td>封闭层次结构</td>
+          <td>C# 15</td>
+          <td>编译器特性，无额外运行时类型</td>
+      </tr>
+      <tr>
+          <td>带标签的 <code>break</code> / <code>continue</code></td>
+          <td>C# 15</td>
+          <td>编译器特性</td>
+      </tr>
+      <tr>
+          <td>非虚拟静态接口成员</td>
+          <td>C# 15</td>
+          <td>设计目标就是不要求运行时支持</td>
+      </tr>
+  </tbody>
+</table></div>
+<p>C# 15 是面向 <code>net11.0</code> 项目的默认语言版本。联合类型如果要落到旧 TFM，只能手写带 <code>[Union]</code> 特性的自定义类型，并且需要自己补齐 <code>IUnion</code> 等运行时类型，成本不低。工控项目升级时，建议按&quot;编译器特性优先、运行时特性后置&quot;的顺序推进：先上集合表达式参数、封闭层次、标签跳转，再评估联合类型。</p>
+<h2 id="八采用建议">八、采用建议
+</h2><ol>
+<li><strong>先在结果模型上用联合</strong>：<code>Result&lt;T&gt;</code>、<code>InspectResult</code> 这类封闭值集收益最大，也最容易测试。</li>
+<li><strong>状态机优先用 <code>closed</code></strong>：核心状态不允许插件扩展，边界清晰。</li>
+<li><strong>集合表达式参数只用在热点路径</strong>：容量和比较器确实有收益时再用，普通初始化不必为了新语法而新语法。</li>
+<li><strong>标签跳转替换标志位</strong>：先清理明显的双层退出，复杂控制流仍然提炼方法。</li>
+<li><strong>旧项目先试静态接口成员</strong>：没有运行时门槛，适合把零散换算公式收回接口定义旁边。</li>
+<li><strong>升级前锁定 SDK 与 TFM</strong>：CI 里显式设置 <code>LangVersion</code>，避免开发机能编译、产线机器跑不起来。</li>
+</ol>
+<p>C# 15 的这些特性共同指向一个方向：<strong>把&quot;可能出错的分支&quot;提前到编译期</strong>。对视觉框架来说，结果类型、状态机、流程分支越封闭，现场排查时就越少遇到&quot;某个状态没处理&quot;这种低级但代价很高的问题。</p>
+
+</section>
+
+
+    <footer class="article-footer">
+    
+    <section class="article-tags">
+        
+            <a href="/tags/csharp/">Csharp</a>
+        
+            <a href="/tags/dotnet/">Dotnet</a>
+        
+            <a href="/tags/csharp15/">Csharp15</a>
+        
+            <a href="/tags/%E8%A7%86%E8%A7%89%E6%A1%86%E6%9E%B6/">视觉框架</a>
+        
+    </section>
+
+
+    
+    <section class="article-copyright">
+        <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-copyright" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="none" d="M0 0h24v24H0z"/>
+  <circle cx="12" cy="12" r="9" />
+  <path d="M14.5 9a3.5 4 0 1 0 0 6" />
+</svg>
+
+
+
+        <span>Licensed under CC BY-NC-SA 4.0</span>
+    </section>
+    </footer>
+
+
+    
+</article>
+
+    
+
+    
+
+<aside class="related-content--wrapper">
+    <h2 class="section-title">Related content</h2>
+    <div class="related-content">
+        <div class="flex article-list--tile">
+            
+                
+<article class="has-image">
+    <a href="/p/csharp14_extension_members/">
+        
+        
+            <div class="article-image">
+                
+                    <img src="https://www.notion.so/images/page-cover/rijksmuseum_rembrandt_1642.jpg" loading="lazy" data-key="csharp14_extension_members" data-hash="https://www.notion.so/images/page-cover/rijksmuseum_rembrandt_1642.jpg"/>
+                
+            </div>
+        
+
+        <div class="article-details">
+            <h2 class="article-title">C# 14 扩展成员：扩展方法、扩展属性与扩展索引器</h2>
+        </div>
+    </a>
+</article>
+
+            
+                
+<article class="has-image">
+    <a href="/p/single-file-run/">
+        
+        
+            <div class="article-image">
+                
+                    <img src="https://www.notion.so/images/page-cover/rijksmuseum_mignons_1660.jpg" loading="lazy" data-key="single-file-run" data-hash="https://www.notion.so/images/page-cover/rijksmuseum_mignons_1660.jpg"/>
+                
+            </div>
+        
+
+        <div class="article-details">
+            <h2 class="article-title">单文件运行C#代码</h2>
+        </div>
+    </a>
+</article>
+
+            
+        </div>
+    </div>
+</aside>
+
+     
+    
+        
+    <script
+    src="https://giscus.app/client.js"
+    data-repo="dumbnessrf/dumbnessrf.github.io"
+    data-repo-id="R_kgDOOyAbRA"
+    data-category="Announcements"
+    data-category-id="DIC_kwDOOyAbRM4CquJK"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="top"
+    data-theme="light"
+    data-lang="en"
+    data-loading=""
+    crossorigin="anonymous"
+    async
+></script>
+<script>
+    function setGiscusTheme(theme) {
+        let giscus = document.querySelector("iframe.giscus-frame");
+        if (giscus) {
+            giscus.contentWindow.postMessage(
+                {
+                    giscus: {
+                        setConfig: {
+                            theme: theme,
+                        },
+                    },
+                },
+                "https://giscus.app"
+            );
+        }
+    }
+
+    (function () {
+        addEventListener("message", (e) => {
+            if (event.origin !== "https://giscus.app") return;
+            handler();
+        });
+        window.addEventListener("onColorSchemeChange", handler);
+
+        function handler() {
+            if (document.documentElement.dataset.scheme === "light") {
+                setGiscusTheme('light');
+            } else {
+                setGiscusTheme('dark_dimmed');
+            }
+        }
+    })();
+</script>
+
+    
+
+    <footer class="site-footer">
+    <section class="copyright">
+        &copy; 
+        
+            2020 - 
+        
+        2026 飞人博尔特的摄影师
+    </section>
+    
+    <section class="powerby">
+        Built with <a href="https://gohugo.io/" target="_blank" rel="noopener">Hugo</a> <br />
+        Theme <b><a href="https://github.com/CaiJimmy/hugo-theme-stack" target="_blank" rel="noopener" data-version="3.30.0">Stack</a></b> designed by <a href="https://jimmycai.com" target="_blank" rel="noopener">Jimmy</a>
+    </section>
+</footer>
+
+
+    
+<div class="pswp" tabindex="-1" role="dialog" aria-hidden="true">
+
+    
+    <div class="pswp__bg"></div>
+
+    
+    <div class="pswp__scroll-wrap">
+
+        
+        <div class="pswp__container">
+            <div class="pswp__item"></div>
+            <div class="pswp__item"></div>
+            <div class="pswp__item"></div>
+        </div>
+
+        
+        <div class="pswp__ui pswp__ui--hidden">
+
+            <div class="pswp__top-bar">
+
+                
+
+                <div class="pswp__counter"></div>
+
+                <button class="pswp__button pswp__button--close" title="Close (Esc)"></button>
+
+                <button class="pswp__button pswp__button--share" title="Share"></button>
+
+                <button class="pswp__button pswp__button--fs" title="Toggle fullscreen"></button>
+
+                <button class="pswp__button pswp__button--zoom" title="Zoom in/out"></button>
+
+                
+                
+                <div class="pswp__preloader">
+                    <div class="pswp__preloader__icn">
+                        <div class="pswp__preloader__cut">
+                            <div class="pswp__preloader__donut"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pswp__share-modal pswp__share-modal--hidden pswp__single-tap">
+                <div class="pswp__share-tooltip"></div>
+            </div>
+
+            <button class="pswp__button pswp__button--arrow--left" title="Previous (arrow left)">
+            </button>
+
+            <button class="pswp__button pswp__button--arrow--right" title="Next (arrow right)">
+            </button>
+
+            <div class="pswp__caption">
+                <div class="pswp__caption__center"></div>
+            </div>
+
+        </div>
+
+    </div>
+
+</div><script 
+                src="https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.js"integrity="sha256-ePwmChbbvXbsO02lbM3HoHbSHTHFAeChekF1xKJdleo="crossorigin="anonymous"
+                defer
+                >
+            </script><script 
+                src="https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe-ui-default.min.js"integrity="sha256-UKkzOn/w1mBxRmLLGrSeyB4e1xbrp4xylgAWb3M42pU="crossorigin="anonymous"
+                defer
+                >
+            </script><link 
+                rel="stylesheet" 
+                href="https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/default-skin/default-skin.min.css"crossorigin="anonymous"
+            ><link 
+                rel="stylesheet" 
+                href="https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.css"crossorigin="anonymous"
+            >
+
+            </main>
+        </div>
+        <script 
+                src="https://cdn.jsdelivr.net/npm/node-vibrant@3.1.6/dist/vibrant.min.js"integrity="sha256-awcR2jno4kI5X0zL8ex0vi2z&#43;KMkF24hUW8WePSA9HM="crossorigin="anonymous"
+                
+                >
+            </script><script type="text/javascript" src="/ts/main.1e9a3bafd846ced4c345d084b355fb8c7bae75701c338f8a1f8a82c780137826.js" defer></script>
+<script>
+    (function () {
+        const customFont = document.createElement('link');
+        customFont.href = "https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap";
+
+        customFont.type = "text/css";
+        customFont.rel = "stylesheet";
+
+        document.head.appendChild(customFont);
+    }());
+</script>
+
+<script defer src="https://cn.vercount.one/js"></script>
+
+<script>
+    function showHideView() {
+        
+        let viewCounts = document.querySelectorAll("#viewCount");
+        if (viewCounts) {
+            
+            let article =  document.querySelector(".article-page");
+            if (!article) {
+                viewCounts.forEach(ele => {
+                    ele.style.display = 'none';
+                });
+            }
+        }
+    }
+    
+    showHideView();
+</script>
+    </body>
+</html>
